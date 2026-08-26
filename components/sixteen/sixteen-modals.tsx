@@ -104,32 +104,34 @@ function Diary({ onClose }: { onClose: () => void }) {
 /* ---------- Playlist ---------- */
 function Playlist({ onClose }: { onClose: () => void }) {
   const tracks = [
-    { n: "01", t: "Make Me Your Star" },
-    { n: "02", t: "Butterflies" },
-    { n: "03", t: "Golden Hour Girl" },
+    { n: "01", t: "Shut Your Mouth", id: "1Wdhp5EnmDDMAsg2J7ROJJ" },
+    { n: "02", t: "Groupie", id: "2cUxKbmQRo3m9oab2dzLra" },
+    { n: "03", t: "Make Me Your Star", id: "0f7MBV6WN8t30Anj6iiRRm" },
   ]
   return (
     <Shell eyebrow="Speaker" title="Sixteen's Playlist" onClose={onClose}>
       {tracks.map((tr) => (
-        <div
-          key={tr.n}
-          className="mb-2.5 flex items-center gap-3 rounded-xl px-4 py-3 text-left"
-          style={{ background: "rgba(255,143,212,0.1)" }}
-        >
-          <span className="w-5 font-[family-name:var(--font-unbounded)] text-[13px] font-bold" style={{ color: PINK_D }}>
-            {tr.n}
-          </span>
-          <span className="text-[13px]" style={{ color: TEXT_1 }}>
-            {tr.t}
-            <small className="block text-[11px]" style={{ color: TEXT_2 }}>
-              Sixteen Mandi
-            </small>
-          </span>
+        <div key={tr.n} className="mb-3 text-left">
+          <div className="mb-1.5 flex items-center gap-2">
+            <span className="font-[family-name:var(--font-unbounded)] text-[13px] font-bold" style={{ color: PINK_D }}>
+              {tr.n}
+            </span>
+            <span className="text-[13px] font-semibold" style={{ color: TEXT_1 }}>
+              {tr.t}
+            </span>
+          </div>
+          <iframe
+            title={tr.t}
+            src={`https://open.spotify.com/embed/track/${tr.id}?utm_source=generator`}
+            width="100%"
+            height={152}
+            frameBorder="0"
+            loading="lazy"
+            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+            style={{ borderRadius: 12 }}
+          />
         </div>
       ))}
-      <p className="mt-3.5 text-xs" style={{ color: TEXT_2 }}>
-        Real Spotify / Apple Music embed goes here once tracks are live.
-      </p>
     </Shell>
   )
 }
