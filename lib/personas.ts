@@ -63,5 +63,6 @@ export const PERSONAS: Persona[] = [
     speed: -0.16,
     tilt: -0.08,
     phase: 4.7,
+    world: true,
   },
 ]
