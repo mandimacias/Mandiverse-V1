@@ -22,7 +22,7 @@ export default function Page() {
       {/* UI overlay */}
       <div className="pointer-events-none fixed inset-0 z-10">
         <p className="absolute left-1/2 top-[30px] -translate-x-1/2 text-[11px] font-semibold uppercase tracking-[0.28em] text-muted-foreground">
-          The Mandiverse
+          Mandi Macias
         </p>
 
         <div className="absolute left-1/2 top-[16%] w-[min(760px,82vw)] -translate-x-1/2 select-none text-center">
