@@ -24,6 +24,7 @@ export const PERSONAS: Persona[] = [
     speed: 0.28,
     tilt: 0.15,
     phase: 0,
+    world: true,
   },
   {
     id: "lovesick",

@@ -1,6 +1,6 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
-import { Unbounded, Space_Grotesk } from 'next/font/google'
+import { Unbounded, Space_Grotesk, Caveat } from 'next/font/google'
 import './globals.css'
 
 const spaceGrotesk = Space_Grotesk({
@@ -13,6 +13,12 @@ const unbounded = Unbounded({
   subsets: ['latin'],
   weight: ['400', '600', '800', '900'],
   variable: '--font-unbounded',
+})
+
+const caveat = Caveat({
+  subsets: ['latin'],
+  weight: ['500', '700'],
+  variable: '--font-caveat',
 })
 
 export const metadata: Metadata = {
@@ -33,7 +39,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className={`${spaceGrotesk.variable} ${unbounded.variable}`}>
+    <html lang="en" className={`${spaceGrotesk.variable} ${unbounded.variable} ${caveat.variable}`}>
       <body className="antialiased overflow-hidden">
         {children}
         {process.env.NODE_ENV === 'production' && <Analytics />}
