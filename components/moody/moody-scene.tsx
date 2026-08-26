@@ -62,18 +62,130 @@ function Ground() {
 }
 
 /* ---------- Skyline ---------- */
+const GRAFFITI_COLORS = ["#C4110C", "#E8241A", "#FF5A2E", "#FF2E8B", "#39d0ff", "#8f5cff"]
+
+function makeFacade(w: number, h: number, graffiti: boolean) {
+  // texture resolution scales with building footprint so windows stay square-ish
+  const cols = Math.max(4, Math.round(w * 2))
+  const rows = Math.max(8, Math.round(h * 1.4))
+  const cell = 16
+  const pad = 6
+  const cw = cols * cell
+  const ch = rows * cell
+
+  const base = document.createElement("canvas")
+  base.width = cw
+  base.height = ch
+  const ctx = base.getContext("2d")!
+
+  const emis = document.createElement("canvas")
+  emis.width = cw
+  emis.height = ch
+  const ectx = emis.getContext("2d")!
+
+  // concrete facade with subtle vertical shading
+  const grad = ctx.createLinearGradient(0, 0, 0, ch)
+  grad.addColorStop(0, "#241019")
+  grad.addColorStop(1, "#120810")
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, cw, ch)
+  ectx.fillStyle = "#000000"
+  ectx.fillRect(0, 0, cw, ch)
+
+  // window grid
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = c * cell + pad / 2
+      const y = r * cell + pad / 2
+      const ww = cell - pad
+      const wh = cell - pad
+      const lit = Math.random() < 0.32
+      if (lit) {
+        const warm = Math.random()
+        const col = warm < 0.55 ? "#ffd98a" : warm < 0.8 ? "#ff8f5a" : "#e8241a"
+        ctx.fillStyle = col
+        ctx.fillRect(x, y, ww, wh)
+        ectx.fillStyle = col
+        ectx.fillRect(x, y, ww, wh)
+      } else {
+        ctx.fillStyle = Math.random() < 0.5 ? "#0c0509" : "#1a0e16"
+        ctx.fillRect(x, y, ww, wh)
+      }
+    }
+  }
+
+  // graffiti scrawls near the base of some buildings
+  if (graffiti) {
+    const tags = 2 + Math.floor(Math.random() * 3)
+    for (let t = 0; t < tags; t++) {
+      const gc = GRAFFITI_COLORS[Math.floor(Math.random() * GRAFFITI_COLORS.length)]
+      const gx = Math.random() * cw * 0.7
+      const gy = ch * (0.62 + Math.random() * 0.32)
+      const scale = 0.7 + Math.random() * 0.9
+      ctx.save()
+      ctx.translate(gx, gy)
+      ctx.rotate((Math.random() - 0.5) * 0.5)
+      ctx.scale(scale, scale)
+      // spray-can strokes
+      ctx.strokeStyle = gc
+      ctx.lineWidth = 5
+      ctx.lineCap = "round"
+      ctx.shadowColor = gc
+      ctx.shadowBlur = 8
+      ctx.beginPath()
+      ctx.moveTo(0, 0)
+      for (let s = 0; s < 4; s++) {
+        ctx.lineTo((s + 1) * 22, Math.sin(s * 1.7) * 18 - 6)
+      }
+      ctx.stroke()
+      // a bold drip blob
+      ctx.fillStyle = gc
+      ctx.beginPath()
+      ctx.arc(20, -22, 9, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillRect(17, -22, 6, 34)
+      ctx.restore()
+
+      // faint emissive echo so tags read at night
+      ectx.save()
+      ectx.globalAlpha = 0.5
+      ectx.translate(gx, gy)
+      ectx.rotate((Math.random() - 0.5) * 0.5)
+      ectx.fillStyle = gc
+      ectx.beginPath()
+      ectx.arc(20 * scale, -22 * scale, 8 * scale, 0, Math.PI * 2)
+      ectx.fill()
+      ectx.restore()
+    }
+  }
+
+  const map = new THREE.CanvasTexture(base)
+  const emissiveMap = new THREE.CanvasTexture(emis)
+  map.anisotropy = 4
+  return { map, emissiveMap }
+}
+
 function Skyline() {
   const buildings = useMemo(() => {
-    const arr: { pos: [number, number, number]; size: [number, number, number] }[] = []
-    for (let i = 0; i < 22; i++) {
+    const arr: {
+      pos: [number, number, number]
+      size: [number, number, number]
+      map: THREE.Texture
+      emissiveMap: THREE.Texture
+    }[] = []
+    for (let i = 0; i < 26; i++) {
       const w = 3 + Math.random() * 5
-      const h = 6 + Math.random() * 22
+      const h = 6 + Math.random() * 24
       const d = 3 + Math.random() * 5
       const angle = Math.random() * Math.PI * 2
-      const rad = 32 + Math.random() * 14
+      const rad = 30 + Math.random() * 16
+      const graffiti = Math.random() < 0.45
+      const { map, emissiveMap } = makeFacade(Math.max(w, d), h, graffiti)
       arr.push({
         pos: [Math.cos(angle) * rad, h / 2, Math.sin(angle) * rad],
         size: [w, h, d],
+        map,
+        emissiveMap,
       })
     }
     return arr
@@ -84,7 +196,14 @@ function Skyline() {
       {buildings.map((b, i) => (
         <mesh key={i} position={b.pos}>
           <boxGeometry args={b.size} />
-          <meshBasicMaterial color="#140810" />
+          <meshStandardMaterial
+            map={b.map}
+            emissiveMap={b.emissiveMap}
+            emissive="#ffffff"
+            emissiveIntensity={1.1}
+            roughness={0.85}
+            metalness={0.1}
+          />
         </mesh>
       ))}
     </group>
