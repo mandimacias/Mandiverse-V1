@@ -6,6 +6,8 @@ import dynamic from "next/dynamic"
 import { ArrowLeft } from "lucide-react"
 import { MidnightModals } from "@/components/midnight/midnight-modals"
 import type { HotspotType } from "@/components/midnight/midnight-scene"
+import { WorldTouchControls } from "@/components/world-touch-controls"
+import { useIsTouch } from "@/lib/world-controls"
 
 const MidnightScene = dynamic(() => import("@/components/midnight/midnight-scene").then((m) => m.MidnightScene), {
   ssr: false,
@@ -14,6 +16,7 @@ const MidnightScene = dynamic(() => import("@/components/midnight/midnight-scene
 export default function MidnightWorldPage() {
   const [near, setNear] = useState<string | null>(null)
   const [modal, setModal] = useState<HotspotType | null>(null)
+  const isTouch = useIsTouch()
 
   return (
     <main
@@ -65,10 +68,20 @@ export default function MidnightWorldPage() {
           className="absolute bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-[18px] py-2.5 text-xs tracking-[0.02em] backdrop-blur-sm"
           style={{ background: "rgba(0,0,0,0.4)", color: "#A79EDB" }}
         >
-          <b style={{ color: "#B39CFF" }}>WASD / Arrows</b> to walk · <b style={{ color: "#B39CFF" }}>E</b> or click to
-          interact
+          {isTouch ? (
+            <>
+              <b style={{ color: "#B39CFF" }}>Drag</b> to walk · <b style={{ color: "#B39CFF" }}>TAP</b> to interact
+            </>
+          ) : (
+            <>
+              <b style={{ color: "#B39CFF" }}>WASD / Arrows</b> to walk · <b style={{ color: "#B39CFF" }}>E</b> or click
+              to interact
+            </>
+          )}
         </div>
       </div>
+
+      {isTouch && <WorldTouchControls accent="#6C5CE7" accentText="#ffffff" near={near} />}
 
       <MidnightModals active={modal} onClose={() => setModal(null)} />
     </main>

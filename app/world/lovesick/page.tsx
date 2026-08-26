@@ -6,6 +6,8 @@ import dynamic from "next/dynamic"
 import { ArrowLeft } from "lucide-react"
 import { LovesickModals } from "@/components/lovesick/lovesick-modals"
 import type { HotspotType } from "@/components/lovesick/lovesick-scene"
+import { WorldTouchControls } from "@/components/world-touch-controls"
+import { useIsTouch } from "@/lib/world-controls"
 
 const LovesickScene = dynamic(() => import("@/components/lovesick/lovesick-scene").then((m) => m.LovesickScene), {
   ssr: false,
@@ -14,6 +16,7 @@ const LovesickScene = dynamic(() => import("@/components/lovesick/lovesick-scene
 export default function LovesickWorldPage() {
   const [near, setNear] = useState<string | null>(null)
   const [modal, setModal] = useState<HotspotType | null>(null)
+  const isTouch = useIsTouch()
 
   return (
     <main
@@ -65,10 +68,20 @@ export default function LovesickWorldPage() {
           className="absolute bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-[18px] py-2.5 text-xs tracking-[0.02em] backdrop-blur-sm"
           style={{ background: "rgba(255,255,255,0.65)", color: "#3A1A2A" }}
         >
-          <b style={{ color: "#C10A63" }}>WASD / Arrows</b> to walk · <b style={{ color: "#C10A63" }}>E</b> or click to
-          interact
+          {isTouch ? (
+            <>
+              <b style={{ color: "#C10A63" }}>Drag</b> to walk · <b style={{ color: "#C10A63" }}>TAP</b> to interact
+            </>
+          ) : (
+            <>
+              <b style={{ color: "#C10A63" }}>WASD / Arrows</b> to walk · <b style={{ color: "#C10A63" }}>E</b> or click
+              to interact
+            </>
+          )}
         </div>
       </div>
+
+      {isTouch && <WorldTouchControls accent="#FF2E8B" accentText="#ffffff" near={near} />}
 
       <LovesickModals active={modal} onClose={() => setModal(null)} />
     </main>

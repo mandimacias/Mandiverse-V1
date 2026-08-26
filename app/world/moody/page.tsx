@@ -6,6 +6,8 @@ import dynamic from "next/dynamic"
 import { ArrowLeft } from "lucide-react"
 import { MoodyModals } from "@/components/moody/moody-modals"
 import type { HotspotType } from "@/components/moody/moody-scene"
+import { WorldTouchControls } from "@/components/world-touch-controls"
+import { useIsTouch } from "@/lib/world-controls"
 
 const MoodyScene = dynamic(() => import("@/components/moody/moody-scene").then((m) => m.MoodyScene), {
   ssr: false,
@@ -14,6 +16,7 @@ const MoodyScene = dynamic(() => import("@/components/moody/moody-scene").then((
 export default function MoodyWorldPage() {
   const [near, setNear] = useState<string | null>(null)
   const [modal, setModal] = useState<HotspotType | null>(null)
+  const isTouch = useIsTouch()
 
   return (
     <main
@@ -55,9 +58,20 @@ export default function MoodyWorldPage() {
 
         {/* Controls hint */}
         <div className="absolute bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/35 px-[18px] py-2.5 text-xs tracking-[0.02em] text-muted-foreground backdrop-blur-sm">
-          <b className="text-foreground">WASD / Arrows</b> to walk · <b className="text-foreground">E</b> or click to interact
+          {isTouch ? (
+            <>
+              <b className="text-foreground">Drag</b> to walk · <b className="text-foreground">TAP</b> to interact
+            </>
+          ) : (
+            <>
+              <b className="text-foreground">WASD / Arrows</b> to walk · <b className="text-foreground">E</b> or click to
+              interact
+            </>
+          )}
         </div>
       </div>
+
+      {isTouch && <WorldTouchControls accent="var(--moody)" accentText="#1a0d10" near={near} />}
 
       <MoodyModals active={modal} onClose={() => setModal(null)} />
     </main>

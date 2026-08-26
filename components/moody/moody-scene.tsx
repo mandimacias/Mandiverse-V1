@@ -4,6 +4,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber"
 import { Html } from "@react-three/drei"
 import { useEffect, useMemo, useRef, useState } from "react"
 import * as THREE from "three"
+import { worldMove } from "@/lib/world-controls"
 
 const MOODY = "#C4110C"
 const MOODY_GLOW = "#E8241A"
@@ -388,6 +389,9 @@ function Player({
     if (k["s"] || k["arrowdown"]) dz += 1
     if (k["a"] || k["arrowleft"]) dx -= 1
     if (k["d"] || k["arrowright"]) dx += 1
+
+    dx += worldMove.x
+    dz += worldMove.y
 
     if (dx || dz) {
       const len = Math.hypot(dx, dz)

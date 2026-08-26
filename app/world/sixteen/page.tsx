@@ -6,6 +6,8 @@ import dynamic from "next/dynamic"
 import { ArrowLeft } from "lucide-react"
 import { SixteenModals } from "@/components/sixteen/sixteen-modals"
 import type { HotspotType } from "@/components/sixteen/sixteen-scene"
+import { WorldTouchControls } from "@/components/world-touch-controls"
+import { useIsTouch } from "@/lib/world-controls"
 
 const SixteenScene = dynamic(() => import("@/components/sixteen/sixteen-scene").then((m) => m.SixteenScene), {
   ssr: false,
@@ -14,6 +16,7 @@ const SixteenScene = dynamic(() => import("@/components/sixteen/sixteen-scene").
 export default function SixteenWorldPage() {
   const [near, setNear] = useState<string | null>(null)
   const [modal, setModal] = useState<HotspotType | null>(null)
+  const isTouch = useIsTouch()
 
   return (
     <main
@@ -65,10 +68,20 @@ export default function SixteenWorldPage() {
           className="absolute bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-[18px] py-2.5 text-xs tracking-[0.02em] backdrop-blur-sm"
           style={{ background: "rgba(255,255,255,0.6)", color: "#3A2734" }}
         >
-          <b style={{ color: "#E656B0" }}>WASD / Arrows</b> to walk · <b style={{ color: "#E656B0" }}>E</b> or click to
-          interact
+          {isTouch ? (
+            <>
+              <b style={{ color: "#E656B0" }}>Drag</b> to walk · <b style={{ color: "#E656B0" }}>TAP</b> to interact
+            </>
+          ) : (
+            <>
+              <b style={{ color: "#E656B0" }}>WASD / Arrows</b> to walk · <b style={{ color: "#E656B0" }}>E</b> or click
+              to interact
+            </>
+          )}
         </div>
       </div>
+
+      {isTouch && <WorldTouchControls accent="#FF8FD4" accentText="#3A2734" near={near} />}
 
       <SixteenModals active={modal} onClose={() => setModal(null)} />
     </main>
