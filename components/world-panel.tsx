@@ -74,7 +74,7 @@ export function WorldPanel({
               disabled
               className="cursor-not-allowed rounded-full bg-white px-6 py-3 text-sm font-semibold text-background opacity-45"
             >
-              Enter World →
+              World Coming Soon
             </button>
           )}
           <button
@@ -86,7 +86,7 @@ export function WorldPanel({
         </div>
 
         {!persona?.world && (
-          <p className="mt-4 text-xs text-foreground/60">This persona&apos;s world is still being built.</p>
+          <p className="mt-4 text-xs text-foreground/60">This world is coming soon.</p>
         )}
       </div>
     </div>

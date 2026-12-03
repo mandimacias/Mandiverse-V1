@@ -1,22 +1,27 @@
 "use client"
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber"
-import { Html } from "@react-three/drei"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { Html, useGLTF, useProgress } from "@react-three/drei"
+import { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import * as THREE from "three"
 import { worldMove } from "@/lib/world-controls"
 
 const PINK = "#FF8FD4"
-const PINK_D = "#E656B0"
 const BG = "#F3D9CB"
 const SPEED = 4.6
+const MODEL_URL = "/models/room-web-light.glb"
 
-const ROOM_W = 14
-const ROOM_D = 11
-const WALL_H = 6
-const BOUND_X = ROOM_W / 2 - 0.6
-const BOUND_Z_MIN = -ROOM_D / 2 + 0.6
-const BOUND_Z_MAX = ROOM_D / 2 - 0.6
+// The model's floor spans x 0..14, z -11..0 with its surface at y≈0.13.
+// Shift it so the room is centered on the origin and the floor sits at y=0.
+const MODEL_OFFSET: [number, number, number] = [-7, -0.13, 5.5]
+
+// The room shell is one double-sided mesh; cut away its front wall and ceiling
+// so the follow camera can see into the room like a dollhouse.
+const CUTAWAY = [new THREE.Plane(new THREE.Vector3(0, 0, -1), 5.2), new THREE.Plane(new THREE.Vector3(0, -1, 0), 5.3)]
+
+const BOUND_X = 6.4
+const BOUND_Z_MIN = -4.9
+const BOUND_Z_MAX = 4.9
 
 export type HotspotType = "diary" | "playlist" | "quiz" | "game"
 
@@ -25,288 +30,78 @@ type HotspotData = {
   label: string
   type: HotspotType
   pos: [number, number, number]
+  target: { size: [number, number, number]; y: number }
 }
 
 const HOTSPOTS: HotspotData[] = [
-  { id: "diary", label: "Diary", type: "diary", pos: [-6.1, 0, -0.6] },
-  { id: "teddy", label: "Teddy Bear", type: "game", pos: [-3.6, 0, -1.0] },
-  { id: "speaker", label: "Speaker", type: "playlist", pos: [4.2, 0, 0.8] },
-  { id: "poster", label: "Poster", type: "quiz", pos: [-0.6, 0, -4.6] },
+  { id: "diary", label: "Diary", type: "diary", pos: [0.4, 0, -1.3], target: { size: [1.2, 0.6, 1.2], y: 0.3 } },
+  { id: "teddy", label: "Teddy Bear", type: "game", pos: [-6.0, 0, -1.8], target: { size: [1.2, 1.4, 1.2], y: 0.8 } },
+  {
+    id: "workout",
+    label: "Workout Playlist",
+    type: "playlist",
+    pos: [4.0, 0, -1.4],
+    target: { size: [1.6, 0.6, 2.4], y: 0.3 },
+  },
+  { id: "photos", label: "Photo Wall", type: "quiz", pos: [6.1, 0, 1.0], target: { size: [0.6, 2.4, 2.8], y: 2.3 } },
 ]
 
-/* ---------- Floor (warm wood) ---------- */
-function Floor() {
-  const texture = useMemo(() => {
-    const c = document.createElement("canvas")
-    c.width = 256
-    c.height = 256
-    const ctx = c.getContext("2d")!
-    ctx.fillStyle = "#C9A57C"
-    ctx.fillRect(0, 0, 256, 256)
-    for (let i = 0; i < 10; i++) {
-      ctx.fillStyle = `rgba(150,110,70,${0.06 + Math.random() * 0.06})`
-      ctx.fillRect(0, i * 25.6, 256, 3)
+/* ---------- Room model ---------- */
+function RoomModel() {
+  const { scene } = useGLTF(MODEL_URL, true)
+  useEffect(() => {
+    const info: string[] = []
+    scene.traverse((o) => {
+      const l = o as THREE.Light
+      if (l.isLight) info.push(`light ${o.type} ${o.name} i=${l.intensity} c=${l.color.getHexString()}`)
+      const m = o as THREE.Mesh
+      if (m.isMesh && ["body", "Floor", "gm", "Bulb", "LED"].includes(o.name)) {
+        const mat = m.material as THREE.MeshStandardMaterial
+        info.push(
+          `mesh ${o.name} type=${mat.type} map=${!!mat.map} emap=${!!mat.emissiveMap} same=${mat.map === mat.emissiveMap} em=${mat.emissive?.getHexString()} ei=${mat.emissiveIntensity}`,
+        )
+      }
+    })
+    let total = 0
+    let withEmap = 0
+    let whiteEm = 0
+    scene.traverse((o) => {
+      const m = o as THREE.Mesh
+      if (!m.isMesh) return
+      const mat = m.material as THREE.MeshStandardMaterial
+      total++
+      if (mat.emissiveMap) withEmap++
+      if (mat.emissive?.getHexString() === "ffffff") whiteEm++
+    })
+    info.push(`total=${total} withEmap=${withEmap} whiteEm=${whiteEm}`)
+    const body = scene.getObjectByName("body") as THREE.Mesh | undefined
+    if (body) {
+      const mat = body.material as THREE.MeshStandardMaterial
+      mat.clippingPlanes = CUTAWAY
+      mat.needsUpdate = true
     }
-    const tex = new THREE.CanvasTexture(c)
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-    tex.repeat.set(6, 5)
-    return tex
-  }, [])
+    console.log("[v0] room:", info.join(" || "))
+  }, [scene])
+  return <primitive object={scene} position={MODEL_OFFSET} />
+}
 
+function Loader() {
+  const { progress } = useProgress()
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]}>
-      <planeGeometry args={[ROOM_W, ROOM_D]} />
-      <meshStandardMaterial map={texture} roughness={0.85} />
-    </mesh>
+    <Html center>
+      <div
+        style={{
+          fontFamily: "var(--font-unbounded), sans-serif",
+          fontWeight: 700,
+          fontSize: 13,
+          color: "#3A2734",
+          whiteSpace: "nowrap",
+        }}
+      >
+        {`Opening Sixteen's room... ${Math.round(progress)}%`}
+      </div>
+    </Html>
   )
-}
-
-/* ---------- Window texture on the left wall ---------- */
-function windowTexture() {
-  const c = document.createElement("canvas")
-  c.width = 256
-  c.height = 256
-  const ctx = c.getContext("2d")!
-  const sky = ctx.createLinearGradient(0, 0, 0, 256)
-  sky.addColorStop(0, "#BFE3F0")
-  sky.addColorStop(1, "#F6D9E6")
-  ctx.fillStyle = sky
-  ctx.fillRect(0, 0, 256, 256)
-  // soft clouds
-  ctx.fillStyle = "rgba(255,255,255,0.75)"
-  ctx.beginPath()
-  ctx.ellipse(80, 90, 46, 24, 0, 0, Math.PI * 2)
-  ctx.ellipse(170, 150, 54, 28, 0, 0, Math.PI * 2)
-  ctx.fill()
-  // muntins
-  ctx.strokeStyle = "rgba(255,255,255,0.95)"
-  ctx.lineWidth = 8
-  for (let i = 0; i <= 256; i += 64) {
-    ctx.beginPath()
-    ctx.moveTo(0, i)
-    ctx.lineTo(256, i)
-    ctx.stroke()
-    ctx.beginPath()
-    ctx.moveTo(i, 0)
-    ctx.lineTo(i, 256)
-    ctx.stroke()
-  }
-  return new THREE.CanvasTexture(c)
-}
-
-/* ---------- Poster texture (original fictional pop-art) ---------- */
-function posterTexture(title: string, sub: string, bg: string, accent: string) {
-  const c = document.createElement("canvas")
-  c.width = 320
-  c.height = 440
-  const ctx = c.getContext("2d")!
-  ctx.fillStyle = bg
-  ctx.fillRect(0, 0, 320, 440)
-  ctx.fillStyle = accent
-  for (let i = 0; i < 8; i++) ctx.fillRect(0, i * 55, 320, 26)
-  ctx.globalCompositeOperation = "destination-over"
-  ctx.fillStyle = bg
-  ctx.fillRect(0, 0, 320, 440)
-  ctx.globalCompositeOperation = "source-over"
-  // abstract silhouette (not a real person)
-  ctx.fillStyle = "rgba(255,255,255,0.92)"
-  ctx.beginPath()
-  ctx.ellipse(160, 190, 70, 90, 0, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.fillStyle = accent
-  ctx.beginPath()
-  ctx.ellipse(160, 150, 55, 40, 0, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.font = "900 34px Unbounded, sans-serif"
-  ctx.fillStyle = "#fff"
-  ctx.textAlign = "center"
-  ctx.fillText(title, 160, 360)
-  ctx.font = "600 14px sans-serif"
-  ctx.fillStyle = accent
-  ctx.fillText(sub, 160, 390)
-  return new THREE.CanvasTexture(c)
-}
-
-const POSTER_DEFS = [
-  { title: "STARLIGHT", sub: "DREAM TOUR", bg: "#C77DB0", accent: "#FFFFFF", x: -4.2 },
-  { title: "PINK RIOT", sub: "BUBBLEGUM EP", bg: "#1A1418", accent: "#FF8FD4", x: -0.6 },
-  { title: "SUGAR RUSH", sub: "GIMME MORE", bg: "#7A2E5C", accent: "#FFD1E8", x: 3.2 },
-]
-
-/* ---------- Room (floor, rugs, walls, window, posters, furniture) ---------- */
-function Room() {
-  const winTex = useMemo(() => windowTexture(), [])
-  const posters = useMemo(
-    () => POSTER_DEFS.map((p) => ({ ...p, tex: posterTexture(p.title, p.sub, p.bg, p.accent) })),
-    [],
-  )
-
-  return (
-    <group>
-      <Floor />
-
-      {/* Rugs */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-2.2, 0.01, 2.6]}>
-        <planeGeometry args={[5, 3.4]} />
-        <meshStandardMaterial color="#EDE3D0" roughness={0.95} />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[4.4, 0.01, 2.8]}>
-        <planeGeometry args={[2.6, 2.2]} />
-        <meshStandardMaterial color="#FBF3F6" roughness={0.95} />
-      </mesh>
-
-      {/* Walls */}
-      <mesh position={[0, WALL_H / 2, -ROOM_D / 2]}>
-        <planeGeometry args={[ROOM_W, WALL_H]} />
-        <meshStandardMaterial color="#E8B8A0" roughness={0.95} />
-      </mesh>
-      <mesh rotation={[0, Math.PI / 2, 0]} position={[-ROOM_W / 2, WALL_H / 2, 0]}>
-        <planeGeometry args={[ROOM_D, WALL_H]} />
-        <meshStandardMaterial color="#E8B8A0" roughness={0.95} />
-      </mesh>
-
-      {/* Window on left wall */}
-      <mesh rotation={[0, Math.PI / 2, 0]} position={[-ROOM_W / 2 + 0.02, 3.4, -1.8]}>
-        <planeGeometry args={[2.6, 2.2]} />
-        <meshStandardMaterial map={winTex} emissive="#ffffff" emissiveIntensity={0.15} />
-      </mesh>
-
-      {/* Wall posters */}
-      {posters.map((p) => (
-        <mesh key={p.title} position={[p.x, 3.4, -ROOM_D / 2 + 0.02]}>
-          <planeGeometry args={[1.7, 2.3]} />
-          <meshStandardMaterial map={p.tex} />
-        </mesh>
-      ))}
-
-      {/* Bed */}
-      <group position={[-4.4, 0, -2.6]}>
-        <mesh position={[0, 0.3, 0]}>
-          <boxGeometry args={[3.2, 0.5, 4.4]} />
-          <meshStandardMaterial color="#F3E7DE" />
-        </mesh>
-        <mesh position={[0, 0.62, 0]}>
-          <boxGeometry args={[3, 0.35, 4.2]} />
-          <meshStandardMaterial color="#FFFFFF" />
-        </mesh>
-        <mesh position={[0, 0.82, 0.5]}>
-          <boxGeometry args={[3, 0.15, 2.6]} />
-          <meshStandardMaterial color={PINK} />
-        </mesh>
-        <mesh position={[-0.7, 0.9, -1.6]}>
-          <boxGeometry args={[1.3, 0.28, 0.8]} />
-          <meshStandardMaterial color="#FFFFFF" />
-        </mesh>
-        <mesh position={[0.7, 0.9, -1.6]}>
-          <boxGeometry args={[1.3, 0.28, 0.8]} />
-          <meshStandardMaterial color="#FFE0F0" />
-        </mesh>
-      </group>
-
-      {/* Plush pile on the bed */}
-      <Plushies />
-
-      {/* Nightstand */}
-      <mesh position={[-6.1, 0.45, -0.6]}>
-        <boxGeometry args={[0.9, 0.9, 0.7]} />
-        <meshStandardMaterial color="#D9C3AC" />
-      </mesh>
-    </group>
-  )
-}
-
-function Plushies() {
-  const plush = useMemo(() => {
-    const colors = ["#FFFFFF", "#F7C9DC", "#2A2A2A", "#D8B48A", "#FFD9E8"]
-    return Array.from({ length: 6 }, (_, i) => ({
-      r: 0.22 + Math.random() * 0.08,
-      color: colors[i % colors.length],
-      pos: [-4.4 - 0.9 + Math.random() * 1.8, 1.05 + Math.random() * 0.1, -3.6 + Math.random() * 0.8] as [
-        number,
-        number,
-        number,
-      ],
-    }))
-  }, [])
-  return (
-    <group>
-      {plush.map((p, i) => (
-        <mesh key={i} position={p.pos}>
-          <sphereGeometry args={[p.r, 12, 12]} />
-          <meshStandardMaterial color={p.color} />
-        </mesh>
-      ))}
-    </group>
-  )
-}
-
-/* ---------- Hotspot structures ---------- */
-function Structure({ id }: { id: string }) {
-  switch (id) {
-    case "diary":
-      return (
-        <mesh position={[0, 0.94, 0]}>
-          <boxGeometry args={[0.4, 0.08, 0.3]} />
-          <meshStandardMaterial color="#C77DB0" />
-        </mesh>
-      )
-    case "teddy":
-      return (
-        <group>
-          <mesh position={[0, 1.0, 0]}>
-            <sphereGeometry args={[0.32, 16, 16]} />
-            <meshStandardMaterial color="#D8B48A" />
-          </mesh>
-          <mesh position={[0, 1.34, 0]}>
-            <sphereGeometry args={[0.2, 16, 16]} />
-            <meshStandardMaterial color="#D8B48A" />
-          </mesh>
-          {[-0.14, 0.14].map((x) => (
-            <mesh key={x} position={[x, 1.46, 0]}>
-              <sphereGeometry args={[0.07, 12, 12]} />
-              <meshStandardMaterial color="#C49A6C" />
-            </mesh>
-          ))}
-        </group>
-      )
-    case "speaker":
-      return (
-        <group>
-          <mesh position={[0, 0.45, 0]}>
-            <cylinderGeometry args={[0.32, 0.32, 0.9, 20]} />
-            <meshStandardMaterial color="#FFFFFF" />
-          </mesh>
-          <mesh position={[0, 0.65, 0.3]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.13, 0.03, 8, 20]} />
-            <meshStandardMaterial color={PINK} emissive={PINK} emissiveIntensity={0.4} />
-          </mesh>
-          {/* workout mat + dumbbells nearby */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1.0, 0.02, 0.4]}>
-            <planeGeometry args={[1.2, 2.2]} />
-            <meshStandardMaterial color="#C9A6E0" />
-          </mesh>
-          {[
-            [0.6, 0.15],
-            [1.4, 0.15],
-          ].map(([x, y], i) => (
-            <mesh key={i} position={[x, y, 1.0]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.06, 0.06, 0.5, 10]} />
-              <meshStandardMaterial color="#3A2734" />
-            </mesh>
-          ))}
-        </group>
-      )
-    case "poster":
-      // the quiz poster lives on the back wall; hotspot is an invisible target
-      return (
-        <mesh position={[0, 1.6, -0.02]} visible={false}>
-          <boxGeometry args={[1.4, 2, 0.2]} />
-          <meshBasicMaterial />
-        </mesh>
-      )
-    default:
-      return null
-  }
 }
 
 /* ---------- Hotspot ---------- */
@@ -319,14 +114,9 @@ function Hotspot({
   active: boolean
   onOpen: (t: HotspotType) => void
 }) {
-  const grp = useRef<THREE.Group>(null)
   const ringMat = useRef<THREE.MeshBasicMaterial>(null)
 
   useFrame(() => {
-    if (grp.current) {
-      const s = THREE.MathUtils.lerp(grp.current.scale.x, active ? 1.1 : 1, 0.15)
-      grp.current.scale.setScalar(s)
-    }
     if (ringMat.current) {
       ringMat.current.opacity = THREE.MathUtils.lerp(ringMat.current.opacity, active ? 0.9 : 0.4, 0.15)
     }
@@ -334,14 +124,15 @@ function Hotspot({
 
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[data.pos[0], 0.02, data.pos[2]]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[data.pos[0], 0.03, data.pos[2]]}>
         <ringGeometry args={[1.0, 1.2, 48]} />
         <meshBasicMaterial ref={ringMat} color={PINK} transparent opacity={0.4} side={THREE.DoubleSide} />
       </mesh>
 
-      <group
-        ref={grp}
-        position={data.pos}
+      {/* invisible click target over the real object in the model */}
+      <mesh
+        position={[data.pos[0], data.target.y, data.pos[2]]}
+        visible={false}
         onClick={(e) => {
           e.stopPropagation()
           onOpen(data.type)
@@ -354,8 +145,9 @@ function Hotspot({
           document.body.style.cursor = "default"
         }}
       >
-        <Structure id={data.id} />
-      </group>
+        <boxGeometry args={data.target.size} />
+        <meshBasicMaterial />
+      </mesh>
 
       <Html position={[data.pos[0], 2.6, data.pos[2]]} center distanceFactor={10} zIndexRange={[5, 0]}>
         <div
@@ -367,7 +159,7 @@ function Hotspot({
             fontSize: 12,
             padding: "6px 14px",
             borderRadius: 100,
-            background: "rgba(255,255,255,0.78)",
+            background: "rgba(255,255,255,0.82)",
             color: "#3A2734",
             border: `1px solid ${active ? PINK : "rgba(255,143,212,0.5)"}`,
             transition: "border-color .2s ease",
@@ -440,14 +232,17 @@ function Player({
       g.rotation.y = facing.current
     }
 
-    // camera follow
-    camTarget.set(g.position.x, g.position.y + 3.6, g.position.z + 6.2)
+    // camera follows from the open (cut-away) front, staying between the side walls
+    camTarget.set(
+      THREE.MathUtils.clamp(g.position.x, -5.8, 5.8),
+      4.6,
+      THREE.MathUtils.clamp(g.position.z + 6, 1.5, 9),
+    )
     camera.position.lerp(camTarget, 0.08)
-    camera.lookAt(g.position.x, g.position.y + 1.1, g.position.z)
+    camera.lookAt(g.position.x, g.position.y + 1.0, g.position.z - 1)
 
-    // proximity
     let closest: HotspotData | null = null
-    let closestDist = 2.6
+    let closestDist = 2.4
     for (const h of HOTSPOTS) {
       const d = Math.hypot(g.position.x - h.pos[0], g.position.z - h.pos[2])
       if (d < closestDist) {
@@ -464,7 +259,7 @@ function Player({
   })
 
   return (
-    <group ref={ref} position={[0, 0, 3.2]}>
+    <group ref={ref} position={[0, 0, 2.6]}>
       <mesh position={[0, 0.85, 0]}>
         <capsuleGeometry args={[0.32, 0.75, 4, 12]} />
         <meshStandardMaterial color={PINK} roughness={0.5} />
@@ -494,25 +289,26 @@ function Experience({
   return (
     <>
       <color attach="background" args={[BG]} />
-      <fog attach="fog" args={[BG, 14, 26]} />
 
-      <ambientLight color="#fff2e8" intensity={0.95} />
-      <directionalLight color="#FFF6EC" intensity={0.8} position={[-6, 8, 4]} />
-      <pointLight color="#FFD9EC" intensity={0.6} distance={10} position={[-4.4, 3, -2.6]} />
+      <ambientLight color="#fff2e8" intensity={0.9} />
+      <directionalLight color="#FFF6EC" intensity={0.9} position={[-4, 9, 6]} />
+      <pointLight color="#FFD9EC" intensity={8} distance={14} decay={1.5} position={[0, 4.8, 0]} />
 
-      <Room />
+      <Suspense fallback={<Loader />}>
+        <RoomModel />
 
-      {HOTSPOTS.map((h) => (
-        <Hotspot key={h.id} data={h} active={activeId === h.id} onOpen={onOpen} />
-      ))}
+        {HOTSPOTS.map((h) => (
+          <Hotspot key={h.id} data={h} active={activeId === h.id} onOpen={onOpen} />
+        ))}
 
-      <Player
-        onOpen={onOpen}
-        onActive={(h) => {
-          setActiveId(h ? h.id : null)
-          onNear(h)
-        }}
-      />
+        <Player
+          onOpen={onOpen}
+          onActive={(h) => {
+            setActiveId(h ? h.id : null)
+            onNear(h)
+          }}
+        />
+      </Suspense>
     </>
   )
 }
@@ -526,8 +322,15 @@ export function SixteenScene({
   onOpen: (t: HotspotType) => void
 }) {
   return (
-    <Canvas className="fixed inset-0" dpr={[1, 2]} camera={{ position: [0, 5, 10], fov: 55, near: 0.1, far: 200 }}>
+    <Canvas
+      className="fixed inset-0"
+      dpr={[1, 2]}
+      gl={{ localClippingEnabled: true }}
+      camera={{ position: [0, 4.6, 9], fov: 55, near: 0.1, far: 100 }}
+    >
       <Experience onNear={(h) => onNear(h ? h.label : null)} onOpen={onOpen} />
     </Canvas>
   )
 }
+
+useGLTF.preload(MODEL_URL, true)

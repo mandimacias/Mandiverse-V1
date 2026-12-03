@@ -37,7 +37,7 @@ export const PERSONAS: Persona[] = [
     speed: -0.2,
     tilt: -0.22,
     phase: 1.6,
-    world: true,
+    world: false,
   },
   {
     id: "moody",
@@ -50,7 +50,7 @@ export const PERSONAS: Persona[] = [
     speed: 0.34,
     tilt: 0.35,
     phase: 3.2,
-    world: true,
+    world: false,
   },
   {
     id: "midnight",
@@ -63,6 +63,6 @@ export const PERSONAS: Persona[] = [
     speed: -0.16,
     tilt: -0.08,
     phase: 4.7,
-    world: true,
+    world: false,
   },
 ]
