@@ -61,7 +61,7 @@ export default function StudioCanvas({
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.0;
     container.appendChild(renderer.domElement);
 
     // Glossy studio environment reflections
@@ -177,11 +177,11 @@ export default function StudioCanvas({
       const t = clock.getElapsedTime();
 
       if (presetRef.current === "face") {
-        desiredCamPos.set(0, 1.62, 1.32);
-        desiredLook.set(0, 1.56, 0);
+        desiredCamPos.set(0, 1.54, 1.34);
+        desiredLook.set(0, 1.51, 0);
       } else {
-        desiredCamPos.set(0, 1.24, 3.35);
-        desiredLook.set(0, 0.98, 0);
+        desiredCamPos.set(0, 1.14, 3.85);
+        desiredLook.set(0, 0.96, 0);
       }
 
       camera.position.lerp(desiredCamPos, 0.08);
@@ -252,6 +252,12 @@ export default function StudioCanvas({
     persona.hairstyle,
     persona.hairColor,
     persona.outfit,
+    persona.emotion,
+    persona.makeup.lipColor,
+    persona.makeup.blushColor,
+    persona.makeup.blushIntensity,
+    persona.makeup.eyeshadowColor,
+    persona.makeup.faceDetail,
   ]);
 
   return (

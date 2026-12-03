@@ -4,11 +4,15 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  BLUSH_COLORS,
   createBlankPersona,
   DEFAULT_PERSONAS,
+  EMOTIONS,
   EYE_COLORS,
+  EYESHADOW_COLORS,
   HAIR_COLORS,
   HAIRSTYLES,
+  LIP_COLORS,
   loadActivePersonaId,
   loadSavedPersonas,
   OUTFITS,
@@ -84,9 +88,20 @@ export default function HomePage() {
       draft.eyeColor !== savedActivePersona.eyeColor ||
       draft.hairstyle !== savedActivePersona.hairstyle ||
       draft.hairColor !== savedActivePersona.hairColor ||
-      draft.outfit !== savedActivePersona.outfit
+      draft.outfit !== savedActivePersona.outfit ||
+      draft.emotion !== savedActivePersona.emotion ||
+      draft.makeup.lipColor !== savedActivePersona.makeup.lipColor ||
+      draft.makeup.blushColor !== savedActivePersona.makeup.blushColor ||
+      draft.makeup.blushIntensity !== savedActivePersona.makeup.blushIntensity ||
+      draft.makeup.eyeshadowColor !== savedActivePersona.makeup.eyeshadowColor ||
+      draft.makeup.faceDetail !== savedActivePersona.makeup.faceDetail
     );
   }, [draft, savedActivePersona]);
+
+  const otherPersonas = useMemo(
+    () => personas.filter((p) => p.id !== activeId),
+    [personas, activeId]
+  );
 
   const handleDraftPatch = useCallback((patch: Partial<Persona>) => {
     setDraft((prev) => ({ ...prev, ...patch }));
@@ -169,14 +184,24 @@ export default function HomePage() {
   const handleRandomize = useCallback(() => {
     const pick = <T,>(arr: T[]): T =>
       arr[Math.floor(Math.random() * arr.length)];
+    const bodyType = Math.random() > 0.25 ? "female" : "male";
     setDraft((prev) => ({
       ...prev,
-      bodyType: Math.random() > 0.35 ? "female" : "male",
+      bodyType,
       skinTone: pick(SKIN_TONES).hex,
       eyeColor: pick(EYE_COLORS).hex,
       hairstyle: pick(HAIRSTYLES).id,
       hairColor: pick(HAIR_COLORS).hex,
       outfit: pick(OUTFITS).id,
+      emotion: pick(EMOTIONS).id,
+      makeup: {
+        lipColor: pick(LIP_COLORS).hex,
+        blushColor: pick(BLUSH_COLORS).hex,
+        blushIntensity: pick(["soft", "doll", "editorial"] as const),
+        eyeshadowColor:
+          bodyType === "female" ? pick(EYESHADOW_COLORS).hex : "none",
+        faceDetail: pick(["none", "freckles", "beauty-mark"] as const),
+      },
     }));
   }, []);
 
@@ -199,24 +224,22 @@ export default function HomePage() {
       <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-3 p-3 sm:p-4">
         {/* Brand */}
         <div className="pointer-events-auto flex items-center gap-2">
-        <Link
-          href="/"
-          className="flex items-center gap-1.5 rounded-full border border-white/70 bg-white/75 px-3.5 py-2 text-xs font-bold text-zinc-700 shadow-sm backdrop-blur-xl transition hover:text-zinc-950"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          Mandiverse
-        </Link>
-        <div className="hidden items-center gap-2.5 rounded-full border border-white/70 bg-white/75 px-4 py-2 shadow-sm backdrop-blur-xl sm:flex">
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-zinc-950 text-lime-300">
-            <Sparkles className="h-3.5 w-3.5" />
-          </span>
-          <span className="text-sm font-black tracking-tight text-zinc-950">
-            persona<span className="text-purple-500">.world</span>
-          </span>
+          <Link
+            href="/"
+            className="flex items-center gap-1.5 rounded-full border border-white/70 bg-white/75 px-3.5 py-2 text-xs font-bold text-zinc-700 shadow-sm backdrop-blur-xl transition hover:text-zinc-950"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            Mandiverse
+          </Link>
+          <div className="hidden items-center gap-2.5 rounded-full border border-white/70 bg-white/75 px-4 py-2 shadow-sm backdrop-blur-xl sm:flex">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-zinc-950 text-lime-300">
+              <Sparkles className="h-3.5 w-3.5" />
+            </span>
+            <span className="text-sm font-black tracking-tight text-zinc-950">
+              persona<span className="text-purple-500">.world</span>
+            </span>
+          </div>
         </div>
-        </div>
-
-
 
         {/* Active Persona Indicator / Quick Switcher */}
         <div className="pointer-events-auto relative">
@@ -281,7 +304,7 @@ export default function HomePage() {
       </header>
 
       {/* ===================== STUDIO MODE ===================== */}
-      {true && (
+      {(
         <div className="relative h-full w-full">
           {/* Full-screen 3D Turntable Studio */}
           <div className="absolute inset-0">

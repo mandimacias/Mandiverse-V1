@@ -2,13 +2,34 @@ export type BodyType = "female" | "male";
 
 export type HairstyleId =
   | "twin-braids"
-  | "space-buns"
-  | "spiky-updo"
-  | "sleek-bob"
+  | "flipped-blowout"
+  | "hime-bangs"
+  | "sleek-clips"
+  | "high-bun-tendrils"
   | "curtain-crop"
   | "modern-fade";
 
 export type OutfitId = "chrome-street" | "gallery-luxe";
+
+export type EmotionId =
+  | "baddie"
+  | "happy"
+  | "flirty"
+  | "dreamy"
+  | "surprised"
+  | "unbothered";
+
+export type BlushIntensity = "soft" | "doll" | "editorial";
+
+export type FaceDetailId = "none" | "freckles" | "beauty-mark";
+
+export interface MakeupConfig {
+  lipColor: string;
+  blushColor: string;
+  blushIntensity: BlushIntensity;
+  eyeshadowColor: string;
+  faceDetail: FaceDetailId;
+}
 
 export interface Persona {
   id: string;
@@ -20,6 +41,8 @@ export interface Persona {
   hairstyle: HairstyleId;
   hairColor: string;
   outfit: OutfitId;
+  emotion: EmotionId;
+  makeup: MakeupConfig;
   createdAt: number;
 }
 
@@ -43,6 +66,13 @@ export interface OutfitOption {
   accent: string;
 }
 
+export interface EmotionOption {
+  id: EmotionId;
+  label: string;
+  emoji: string;
+  description: string;
+}
+
 export interface WorldZone {
   id: string;
   title: string;
@@ -56,6 +86,22 @@ export interface WorldZone {
   ctaLabel: string;
 }
 
+export const DEFAULT_MAKEUP_FEMALE: MakeupConfig = {
+  lipColor: "#E4738C",
+  blushColor: "#E86F82",
+  blushIntensity: "doll",
+  eyeshadowColor: "#E6A9C8",
+  faceDetail: "freckles",
+};
+
+export const DEFAULT_MAKEUP_MALE: MakeupConfig = {
+  lipColor: "#B7756E",
+  blushColor: "#D47B72",
+  blushIntensity: "soft",
+  eyeshadowColor: "none",
+  faceDetail: "none",
+};
+
 export const SKIN_TONES: SwatchOption[] = [
   { name: "Porcelain", hex: "#F7DCD0" },
   { name: "Ivory Peach", hex: "#F0C8B4" },
@@ -68,27 +114,97 @@ export const SKIN_TONES: SwatchOption[] = [
 ];
 
 export const EYE_COLORS: SwatchOption[] = [
+  { name: "Olive Hazel", hex: "#76805A" },
   { name: "Emerald", hex: "#4EA057" },
-  { name: "Warm Hazel", hex: "#8B6239" },
-  { name: "Deep Espresso", hex: "#3B2214" },
+  { name: "Warm Espresso", hex: "#3B2214" },
   { name: "Honey Amber", hex: "#C88A32" },
-  { name: "Glacier Blue", hex: "#5A9FD4" },
-  { name: "Lilac Violet", hex: "#8F6AD8" },
-  { name: "Chrome Grey", hex: "#8C9AA8" },
-  { name: "Jade Mint", hex: "#4DB8A0" },
+  { name: "Glacier Blue", hex: "#74B4DE" },
+  { name: "Doll Pink", hex: "#DF7CA5" },
+  { name: "Chrome Silver", hex: "#98A7B8" },
+  { name: "Lilac Violet", hex: "#9A74E0" },
 ];
 
 export const HAIR_COLORS: SwatchOption[] = [
   { name: "Neon Lime", hex: "#A8E62E" },
-  { name: "Platinum", hex: "#F1E8CE" },
-  { name: "Jet Black", hex: "#16161B" },
-  { name: "Espresso", hex: "#3A251B" },
-  { name: "Chestnut", hex: "#7C4B32" },
-  { name: "Copper Flame", hex: "#C45B2C" },
+  { name: "Rich Chocolate", hex: "#3B251D" },
+  { name: "Ash Blonde", hex: "#CBB89E" },
+  { name: "Jet Black", hex: "#141418" },
+  { name: "Platinum Ice", hex: "#F1ECDF" },
+  { name: "Cherry Cola", hex: "#5A1F2B" },
+  { name: "Baby Blue", hex: "#94BFE8" },
   { name: "Bubblegum", hex: "#F279B4" },
-  { name: "Chrome Silver", hex: "#C8D1DC" },
-  { name: "Electric Cobalt", hex: "#3B6BF0" },
-  { name: "Lavender Ice", hex: "#B59AF5" },
+  { name: "Butter Blonde", hex: "#F1D48A" },
+  { name: "Copper Flame", hex: "#C45B2C" },
+];
+
+export const LIP_COLORS: SwatchOption[] = [
+  { name: "Baby Doll Pink", hex: "#E67996" },
+  { name: "Nude Glass", hex: "#D69A8C" },
+  { name: "Vampy Berry", hex: "#7A1F40" },
+  { name: "Cherry Gloss", hex: "#C72B48" },
+  { name: "Peach Glaze", hex: "#E98B72" },
+  { name: "Hot Magenta", hex: "#E03A88" },
+  { name: "Mocha Latte", hex: "#8B5849" },
+  { name: "Soft Mauve", hex: "#B96E88" },
+];
+
+export const BLUSH_COLORS: SwatchOption[] = [
+  { name: "Rosy Doll", hex: "#E86F82" },
+  { name: "Peach Flush", hex: "#EE8A6C" },
+  { name: "Berry Pop", hex: "#C74C78" },
+  { name: "Cotton Candy", hex: "#F48BB8" },
+  { name: "Sun-Kissed", hex: "#D87358" },
+  { name: "Plum Glow", hex: "#A65378" },
+];
+
+export const EYESHADOW_COLORS: SwatchOption[] = [
+  { name: "None", hex: "none" },
+  { name: "Pink Shimmer", hex: "#E69BC2" },
+  { name: "Smoky Taupe", hex: "#8A6D68" },
+  { name: "Frosty Silver", hex: "#CFD9E8" },
+  { name: "Lilac Chrome", hex: "#B99AF2" },
+  { name: "Icy Blue", hex: "#8FC4F0" },
+  { name: "Rose Berry", hex: "#C95D82" },
+  { name: "Bronze Glow", hex: "#B87A52" },
+];
+
+export const EMOTIONS: EmotionOption[] = [
+  {
+    id: "baddie",
+    label: "Baddie",
+    emoji: "💅",
+    description: "Snatched fox-eye gaze & confident Bratz pout",
+  },
+  {
+    id: "happy",
+    label: "Sweet",
+    emoji: "✨",
+    description: "Sparkling lifted eyes & glossy smile",
+  },
+  {
+    id: "flirty",
+    label: "Flirty",
+    emoji: "😉",
+    description: "Playful wink & cheeky glam smirk",
+  },
+  {
+    id: "dreamy",
+    label: "Dreamy",
+    emoji: "☁️",
+    description: "Soft ethereal gaze & relaxed doll pout",
+  },
+  {
+    id: "surprised",
+    label: "Shook",
+    emoji: "😮",
+    description: "Wide sparkling eyes & cute O-pout",
+  },
+  {
+    id: "unbothered",
+    label: "Unbothered",
+    emoji: "🕶️",
+    description: "Cool-girl half-lidded stare & chic neutral pout",
+  },
 ];
 
 export const HAIRSTYLES: HairstyleOption[] = [
@@ -96,31 +212,37 @@ export const HAIRSTYLES: HairstyleOption[] = [
     id: "twin-braids",
     label: "Twin Braids",
     length: "Long",
-    description: "Center-parted glossy twin braids with face-framing tendrils",
+    description: "Sleek center-parted twin braids with glossy tendrils",
   },
   {
-    id: "space-buns",
-    label: "Space Buns & Waves",
+    id: "flipped-blowout",
+    label: "Flipped Blowout",
     length: "Long",
-    description: "High sculpted twin buns with cascading glossy waves",
+    description: "90s Bratz voluminous glossy hair with dramatic flipped ends",
   },
   {
-    id: "spiky-updo",
-    label: "Spiky Half-Up",
+    id: "hime-bangs",
+    label: "Blunt Hime Cut",
     length: "Long",
-    description: "Y2K sleek crown with spiky top bun and long straight locks",
+    description: "Glass-shine blunt bangs with cheek-framing hime locks",
   },
   {
-    id: "sleek-bob",
-    label: "Sleek Chin Bob",
+    id: "sleek-clips",
+    label: "Sleek + Gold Clips",
+    length: "Long",
+    description: "Ultra-long silky straight glass hair with Y2K gold snap clips",
+  },
+  {
+    id: "high-bun-tendrils",
+    label: "High Bun & Tendrils",
     length: "Short",
-    description: "Sharp glossy chin-length bob with curved sculpted ends",
+    description: "Sculpted high swirl top bun with wavy face-framing strands",
   },
   {
     id: "curtain-crop",
     label: "Curtain Crop",
     length: "Short",
-    description: "Textured middle-parted short crop with soft layered volume",
+    description: "Stylish middle-parted short layered crop with volume",
   },
   {
     id: "modern-fade",
@@ -156,34 +278,58 @@ export const DEFAULT_PERSONAS: Persona[] = [
     vibe: "Y2K Chrome Muse",
     bodyType: "female",
     skinTone: "#CF9472",
-    eyeColor: "#8B6239",
+    eyeColor: "#76805A",
     hairstyle: "twin-braids",
     hairColor: "#A8E62E",
     outfit: "chrome-street",
+    emotion: "baddie",
+    makeup: {
+      lipColor: "#E67996",
+      blushColor: "#E86F82",
+      blushIntensity: "doll",
+      eyeshadowColor: "#E69BC2",
+      faceDetail: "freckles",
+    },
     createdAt: 1700000001000,
   },
   {
-    id: "persona-pearl",
-    name: "Pearl",
-    vibe: "Dreamy Studio Icon",
+    id: "persona-chloe",
+    name: "Mila",
+    vibe: "90s Blowout Doll",
     bodyType: "female",
     skinTone: "#F0C8B4",
-    eyeColor: "#4EA057",
-    hairstyle: "space-buns",
-    hairColor: "#F1E8CE",
+    eyeColor: "#76805A",
+    hairstyle: "flipped-blowout",
+    hairColor: "#3B251D",
     outfit: "gallery-luxe",
+    emotion: "baddie",
+    makeup: {
+      lipColor: "#D69A8C",
+      blushColor: "#EE8A6C",
+      blushIntensity: "doll",
+      eyeshadowColor: "#8A6D68",
+      faceDetail: "freckles",
+    },
     createdAt: 1700000002000,
   },
   {
     id: "persona-onyx",
     name: "Onyx",
-    vibe: "Midnight Editorial",
+    vibe: "Cyber Hime Icon",
     bodyType: "female",
-    skinTone: "#E2AF92",
-    eyeColor: "#3B2214",
-    hairstyle: "spiky-updo",
-    hairColor: "#16161B",
+    skinTone: "#F7DCD0",
+    eyeColor: "#98A7B8",
+    hairstyle: "hime-bangs",
+    hairColor: "#141418",
     outfit: "chrome-street",
+    emotion: "unbothered",
+    makeup: {
+      lipColor: "#7A1F40",
+      blushColor: "#C74C78",
+      blushIntensity: "soft",
+      eyeshadowColor: "#C95D82",
+      faceDetail: "beauty-mark",
+    },
     createdAt: 1700000003000,
   },
   {
@@ -192,10 +338,12 @@ export const DEFAULT_PERSONAS: Persona[] = [
     vibe: "Gallery Architect",
     bodyType: "male",
     skinTone: "#B57854",
-    eyeColor: "#5A9FD4",
+    eyeColor: "#74B4DE",
     hairstyle: "curtain-crop",
-    hairColor: "#16161B",
+    hairColor: "#141418",
     outfit: "gallery-luxe",
+    emotion: "unbothered",
+    makeup: { ...DEFAULT_MAKEUP_MALE },
     createdAt: 1700000004000,
   },
 ];
@@ -271,17 +419,51 @@ export const WORLD_ZONES: WorldZone[] = [
   },
 ];
 
-const STORAGE_KEY = "persona_world_saved_personas_v1";
-const ACTIVE_ID_KEY = "persona_world_active_persona_v1";
+const STORAGE_KEY = "persona_world_saved_personas_v2";
+const ACTIVE_ID_KEY = "persona_world_active_persona_v2";
+
+function normalizePersona(raw: Partial<Persona>, idx: number): Persona {
+  const bodyType: BodyType = raw.bodyType === "male" ? "male" : "female";
+  const validHairIds = new Set(HAIRSTYLES.map((h) => h.id));
+  const hairstyle: HairstyleId =
+    raw.hairstyle && validHairIds.has(raw.hairstyle)
+      ? raw.hairstyle
+      : bodyType === "male"
+      ? "curtain-crop"
+      : "flipped-blowout";
+  const defaultMakeup =
+    bodyType === "female" ? DEFAULT_MAKEUP_FEMALE : DEFAULT_MAKEUP_MALE;
+
+  return {
+    id: raw.id || `persona-migrated-${idx}`,
+    name: raw.name || `Persona ${idx + 1}`,
+    vibe: raw.vibe || "Digital Alter",
+    bodyType,
+    skinTone: raw.skinTone || "#E2AF92",
+    eyeColor: raw.eyeColor || "#76805A",
+    hairstyle,
+    hairColor: raw.hairColor || "#3B251D",
+    outfit: raw.outfit === "gallery-luxe" ? "gallery-luxe" : "chrome-street",
+    emotion: raw.emotion || "baddie",
+    makeup: {
+      lipColor: raw.makeup?.lipColor || defaultMakeup.lipColor,
+      blushColor: raw.makeup?.blushColor || defaultMakeup.blushColor,
+      blushIntensity: raw.makeup?.blushIntensity || defaultMakeup.blushIntensity,
+      eyeshadowColor: raw.makeup?.eyeshadowColor || defaultMakeup.eyeshadowColor,
+      faceDetail: raw.makeup?.faceDetail || defaultMakeup.faceDetail,
+    },
+    createdAt: raw.createdAt || Date.now(),
+  };
+}
 
 export function loadSavedPersonas(): Persona[] {
   if (typeof window === "undefined") return DEFAULT_PERSONAS;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_PERSONAS;
-    const parsed = JSON.parse(raw) as Persona[];
+    const parsed = JSON.parse(raw) as Partial<Persona>[];
     if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_PERSONAS;
-    return parsed;
+    return parsed.map((p, i) => normalizePersona(p, i));
   } catch {
     return DEFAULT_PERSONAS;
   }
@@ -320,11 +502,13 @@ export function createBlankPersona(count: number): Persona {
     name: `Persona ${count + 1}`,
     vibe: "New Alter Ego",
     bodyType: "female",
-    skinTone: "#E2AF92",
-    eyeColor: "#4EA057",
-    hairstyle: "twin-braids",
-    hairColor: "#A8E62E",
+    skinTone: "#F0C8B4",
+    eyeColor: "#76805A",
+    hairstyle: "flipped-blowout",
+    hairColor: "#3B251D",
     outfit: "chrome-street",
+    emotion: "baddie",
+    makeup: { ...DEFAULT_MAKEUP_FEMALE },
     createdAt: Date.now(),
   };
 }

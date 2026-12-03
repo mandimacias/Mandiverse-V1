@@ -2,9 +2,16 @@
 
 import React, { useState } from "react";
 import {
+  BLUSH_COLORS,
+  BlushIntensity,
+  EMOTIONS,
   EYE_COLORS,
+  EYESHADOW_COLORS,
+  FaceDetailId,
   HAIR_COLORS,
   HAIRSTYLES,
+  LIP_COLORS,
+  MakeupConfig,
   OUTFITS,
   Persona,
   SKIN_TONES,
@@ -19,11 +26,12 @@ import {
   Save,
   Scissors,
   Shirt,
+  Smile,
   Sparkles,
   User,
 } from "lucide-react";
 
-type TabId = "identity" | "face" | "hair" | "outfit";
+type TabId = "identity" | "face" | "makeup" | "hair" | "outfit";
 
 interface CustomizationPanelProps {
   draft: Persona;
@@ -48,16 +56,31 @@ export default function CustomizationPanel({
 }: CustomizationPanelProps) {
   const [activeTab, setActiveTab] = useState<TabId>("identity");
 
-  const tabs: { id: TabId; label: string; icon: React.ReactNode; cam: "full" | "face" }[] = [
-    { id: "identity", label: "Identity", icon: <User className="h-3.5 w-3.5" />, cam: "full" },
-    { id: "face", label: "Skin & Eyes", icon: <Eye className="h-3.5 w-3.5" />, cam: "face" },
+  const tabs: {
+    id: TabId;
+    label: string;
+    icon: React.ReactNode;
+    cam: "full" | "face";
+  }[] = [
+    { id: "identity", label: "Vibe", icon: <User className="h-3.5 w-3.5" />, cam: "full" },
+    { id: "face", label: "Face", icon: <Eye className="h-3.5 w-3.5" />, cam: "face" },
+    { id: "makeup", label: "Makeup", icon: <Sparkles className="h-3.5 w-3.5" />, cam: "face" },
     { id: "hair", label: "Hair", icon: <Scissors className="h-3.5 w-3.5" />, cam: "face" },
-    { id: "outfit", label: "Outfits", icon: <Shirt className="h-3.5 w-3.5" />, cam: "full" },
+    { id: "outfit", label: "Outfit", icon: <Shirt className="h-3.5 w-3.5" />, cam: "full" },
   ];
 
   const handleTabClick = (tab: (typeof tabs)[number]) => {
     setActiveTab(tab.id);
     onFocusCamera(tab.cam);
+  };
+
+  const patchMakeup = (patch: Partial<MakeupConfig>) => {
+    onChange({
+      makeup: {
+        ...draft.makeup,
+        ...patch,
+      },
+    });
   };
 
   return (
@@ -83,8 +106,8 @@ export default function CustomizationPanel({
         </button>
       </div>
 
-      {/* Category Tabs */}
-      <div className="mb-4 grid grid-cols-4 gap-1.5 rounded-2xl bg-zinc-900/5 p-1">
+      {/* Category Tabs (5 tabs including Makeup!) */}
+      <div className="mb-4 grid grid-cols-5 gap-1 rounded-2xl bg-zinc-900/5 p-1">
         {tabs.map((tab) => {
           const active = activeTab === tab.id;
           return (
@@ -92,7 +115,7 @@ export default function CustomizationPanel({
               key={tab.id}
               type="button"
               onClick={() => handleTabClick(tab)}
-              className={`flex flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-[11px] font-semibold transition ${
+              className={`flex flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-[10px] font-bold transition ${
                 active
                   ? "bg-zinc-900 text-white shadow-sm"
                   : "text-zinc-600 hover:bg-white/70 hover:text-zinc-900"
@@ -106,42 +129,43 @@ export default function CustomizationPanel({
       </div>
 
       {/* Scrollable Tab Content */}
-      <div className="flex-1 space-y-5 overflow-y-auto pr-1">
+      <div className="flex-1 space-y-4 overflow-y-auto pr-1">
         {activeTab === "identity" && (
           <>
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-zinc-600">
-                Persona Name
-              </label>
-              <input
-                type="text"
-                maxLength={22}
-                value={draft.name}
-                onChange={(e) => onChange({ name: e.target.value })}
-                placeholder="e.g. Nova, Pearl, Kairo..."
-                className="w-full rounded-2xl border border-zinc-200 bg-white/90 px-3.5 py-2.5 text-sm font-semibold text-zinc-900 outline-none transition focus:border-zinc-900"
-              />
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-semibold text-zinc-600">
+                  Persona Name
+                </label>
+                <input
+                  type="text"
+                  maxLength={22}
+                  value={draft.name}
+                  onChange={(e) => onChange({ name: e.target.value })}
+                  placeholder="Nova, Mila..."
+                  className="w-full rounded-2xl border border-zinc-200 bg-white/90 px-3 py-2 text-xs font-bold text-zinc-900 outline-none transition focus:border-zinc-900"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-semibold text-zinc-600">
+                  Vibe / Tagline
+                </label>
+                <input
+                  type="text"
+                  maxLength={32}
+                  value={draft.vibe}
+                  onChange={(e) => onChange({ vibe: e.target.value })}
+                  placeholder="Y2K Chrome Muse"
+                  className="w-full rounded-2xl border border-zinc-200 bg-white/90 px-3 py-2 text-xs text-zinc-800 outline-none transition focus:border-zinc-900"
+                />
+              </div>
             </div>
 
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-zinc-600">
-                Persona Vibe / Role
-              </label>
-              <input
-                type="text"
-                maxLength={32}
-                value={draft.vibe}
-                onChange={(e) => onChange({ vibe: e.target.value })}
-                placeholder="e.g. Y2K Chrome Muse"
-                className="w-full rounded-2xl border border-zinc-200 bg-white/90 px-3.5 py-2.5 text-sm text-zinc-800 outline-none transition focus:border-zinc-900"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-zinc-600">
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-semibold text-zinc-600">
                 Body Type
               </label>
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-2 gap-2">
                 {(["female", "male"] as const).map((type) => {
                   const selected = draft.bodyType === type;
                   return (
@@ -149,42 +173,65 @@ export default function CustomizationPanel({
                       key={type}
                       type="button"
                       onClick={() => onChange({ bodyType: type })}
-                      className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-left transition ${
+                      className={`flex items-center justify-between rounded-2xl border px-3.5 py-2.5 text-left transition ${
                         selected
                           ? "border-zinc-900 bg-zinc-900 text-white shadow-md"
                           : "border-zinc-200 bg-white/80 text-zinc-800 hover:border-zinc-300"
                       }`}
                     >
                       <div>
-                        <div className="text-sm font-bold capitalize">{type}</div>
+                        <div className="text-xs font-bold capitalize">{type}</div>
                         <div
-                          className={`text-[11px] ${
+                          className={`text-[10px] ${
                             selected ? "text-zinc-300" : "text-zinc-500"
                           }`}
                         >
                           {type === "female"
-                            ? "Soft sculpted glam"
-                            : "Broad athletic silhouette"}
+                            ? "Bratz doll glam"
+                            : "Broad athletic"}
                         </div>
                       </div>
-                      {selected && <Check className="h-4 w-4 shrink-0" />}
+                      {selected && <Check className="h-3.5 w-3.5 shrink-0" />}
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            <div className="rounded-2xl border border-purple-200/70 bg-gradient-to-br from-purple-50/90 via-white/80 to-sky-50/90 p-3.5">
-              <div className="mb-1 flex items-center gap-1.5 text-xs font-bold text-zinc-800">
-                <Sparkles className="h-3.5 w-3.5 text-purple-500" />
-                Multi-Persona Tip
+            {/* Facial Emotion / Expression Selector */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-zinc-600">
+                  <Smile className="h-3.5 w-3.5 text-pink-500" />
+                  Persona Expression / Emotion
+                </label>
               </div>
-              <p className="text-xs leading-relaxed text-zinc-600">
-                Create and name as many alter egos as you like. Your saved
-                personas will even appear hanging out in the{" "}
-                <span className="font-semibold text-zinc-800">Persona Lounge</span>{" "}
-                while you walk around!
-              </p>
+              <div className="grid grid-cols-3 gap-1.5">
+                {EMOTIONS.map((emo) => {
+                  const selected = draft.emotion === emo.id;
+                  return (
+                    <button
+                      key={emo.id}
+                      type="button"
+                      onClick={() => {
+                        onChange({ emotion: emo.id });
+                        onFocusCamera("face");
+                      }}
+                      className={`flex flex-col items-center gap-0.5 rounded-2xl border px-2 py-2.5 text-center transition ${
+                        selected
+                          ? "border-zinc-900 bg-zinc-900 text-white shadow-md"
+                          : "border-zinc-200/80 bg-white/85 text-zinc-800 hover:border-zinc-300"
+                      }`}
+                      title={emo.description}
+                    >
+                      <span className="text-base leading-none">{emo.emoji}</span>
+                      <span className="mt-1 text-[11px] font-bold">
+                        {emo.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </>
         )}
@@ -192,7 +239,7 @@ export default function CustomizationPanel({
         {activeTab === "face" && (
           <>
             {/* Skin Tone */}
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-zinc-700">
                   Skin Tone
@@ -218,7 +265,7 @@ export default function CustomizationPanel({
                       key={tone.name}
                       type="button"
                       onClick={() => onChange({ skinTone: tone.hex })}
-                      className={`group flex flex-col items-center gap-1.5 rounded-2xl border p-2 transition ${
+                      className={`group flex flex-col items-center gap-1 rounded-2xl border p-1.5 transition ${
                         selected
                           ? "border-zinc-900 bg-zinc-900/5 ring-2 ring-zinc-900/15"
                           : "border-transparent bg-white/60 hover:border-zinc-200"
@@ -238,7 +285,7 @@ export default function CustomizationPanel({
             </div>
 
             {/* Eye Color */}
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-zinc-700">
                   Eye Color
@@ -264,7 +311,7 @@ export default function CustomizationPanel({
                       key={eye.name}
                       type="button"
                       onClick={() => onChange({ eyeColor: eye.hex })}
-                      className={`group flex flex-col items-center gap-1.5 rounded-2xl border p-2 transition ${
+                      className={`group flex flex-col items-center gap-1 rounded-2xl border p-1.5 transition ${
                         selected
                           ? "border-zinc-900 bg-zinc-900/5 ring-2 ring-zinc-900/15"
                           : "border-transparent bg-white/60 hover:border-zinc-200"
@@ -285,15 +332,241 @@ export default function CustomizationPanel({
                 })}
               </div>
             </div>
+
+            {/* Quick Expression Picker also accessible right in Face tab */}
+            <div className="space-y-2">
+              <span className="text-xs font-semibold text-zinc-700">
+                Expression
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {EMOTIONS.map((emo) => {
+                  const selected = draft.emotion === emo.id;
+                  return (
+                    <button
+                      key={emo.id}
+                      type="button"
+                      onClick={() => onChange({ emotion: emo.id })}
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+                        selected
+                          ? "border-zinc-900 bg-zinc-900 text-white"
+                          : "border-zinc-200 bg-white/80 text-zinc-700 hover:border-zinc-300"
+                      }`}
+                    >
+                      <span>{emo.emoji}</span>
+                      {emo.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </>
+        )}
+
+        {activeTab === "makeup" && (
+          <>
+            {/* Lip Gloss Color */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-zinc-700">
+                  Lip Gloss Color
+                </span>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-600 hover:border-zinc-400">
+                  <Palette className="h-3 w-3" />
+                  Custom
+                  <input
+                    type="color"
+                    value={draft.makeup.lipColor}
+                    onChange={(e) => patchMakeup({ lipColor: e.target.value })}
+                    className="sr-only"
+                  />
+                </label>
+              </div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {LIP_COLORS.map((lip) => {
+                  const selected =
+                    draft.makeup.lipColor.toLowerCase() === lip.hex.toLowerCase();
+                  return (
+                    <button
+                      key={lip.name}
+                      type="button"
+                      onClick={() => patchMakeup({ lipColor: lip.hex })}
+                      className={`flex flex-col items-center gap-1 rounded-2xl border p-1.5 transition ${
+                        selected
+                          ? "border-zinc-900 bg-zinc-900/5 ring-2 ring-zinc-900/15"
+                          : "border-transparent bg-white/65 hover:border-zinc-200"
+                      }`}
+                    >
+                      <span
+                        className="relative h-7 w-7 rounded-full border border-black/10 shadow-inner"
+                        style={{ backgroundColor: lip.hex }}
+                      >
+                        <span className="absolute top-1 left-1.5 h-1.5 w-2.5 rounded-full bg-white/55" />
+                      </span>
+                      <span className="truncate text-[10px] font-medium text-zinc-600">
+                        {lip.name.split(" ")[0]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Eyeshadow Color */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-zinc-700">
+                  Eyeshadow Shimmer
+                </span>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-600 hover:border-zinc-400">
+                  <Palette className="h-3 w-3" />
+                  Custom
+                  <input
+                    type="color"
+                    value={
+                      draft.makeup.eyeshadowColor === "none"
+                        ? "#E69BC2"
+                        : draft.makeup.eyeshadowColor
+                    }
+                    onChange={(e) =>
+                      patchMakeup({ eyeshadowColor: e.target.value })
+                    }
+                    className="sr-only"
+                  />
+                </label>
+              </div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {EYESHADOW_COLORS.map((sh) => {
+                  const selected =
+                    draft.makeup.eyeshadowColor.toLowerCase() ===
+                    sh.hex.toLowerCase();
+                  return (
+                    <button
+                      key={sh.name}
+                      type="button"
+                      onClick={() => patchMakeup({ eyeshadowColor: sh.hex })}
+                      className={`flex flex-col items-center gap-1 rounded-2xl border p-1.5 transition ${
+                        selected
+                          ? "border-zinc-900 bg-zinc-900/5 ring-2 ring-zinc-900/15"
+                          : "border-transparent bg-white/65 hover:border-zinc-200"
+                      }`}
+                    >
+                      <span
+                        className="flex h-7 w-7 items-center justify-center rounded-full border border-black/10 text-[10px] font-bold text-zinc-400"
+                        style={{
+                          backgroundColor:
+                            sh.hex === "none" ? "#F4F4F6" : sh.hex,
+                        }}
+                      >
+                        {sh.hex === "none" ? "∅" : ""}
+                      </span>
+                      <span className="truncate text-[10px] font-medium text-zinc-600">
+                        {sh.name.split(" ")[0]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Blush Color & Intensity */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-zinc-700">
+                  Blush Shade & Glow
+                </span>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-600 hover:border-zinc-400">
+                  <Palette className="h-3 w-3" />
+                  Custom
+                  <input
+                    type="color"
+                    value={draft.makeup.blushColor}
+                    onChange={(e) => patchMakeup({ blushColor: e.target.value })}
+                    className="sr-only"
+                  />
+                </label>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {BLUSH_COLORS.map((blush) => {
+                  const selected =
+                    draft.makeup.blushColor.toLowerCase() ===
+                    blush.hex.toLowerCase();
+                  return (
+                    <button
+                      key={blush.name}
+                      type="button"
+                      title={blush.name}
+                      onClick={() => patchMakeup({ blushColor: blush.hex })}
+                      className={`h-8 w-8 rounded-full border transition hover:scale-110 ${
+                        selected
+                          ? "scale-110 border-zinc-900 ring-2 ring-zinc-900/30"
+                          : "border-black/15"
+                      }`}
+                      style={{ backgroundColor: blush.hex }}
+                    />
+                  );
+                })}
+              </div>
+              <div className="grid grid-cols-3 gap-1.5 pt-1">
+                {(
+                  [
+                    { id: "soft", label: "Soft" },
+                    { id: "doll", label: "Doll Glam" },
+                    { id: "editorial", label: "Heavy" },
+                  ] as { id: BlushIntensity; label: string }[]
+                ).map((lvl) => (
+                  <button
+                    key={lvl.id}
+                    type="button"
+                    onClick={() => patchMakeup({ blushIntensity: lvl.id })}
+                    className={`rounded-xl border py-1.5 text-[11px] font-bold transition ${
+                      draft.makeup.blushIntensity === lvl.id
+                        ? "border-zinc-900 bg-zinc-900 text-white"
+                        : "border-zinc-200 bg-white/80 text-zinc-700 hover:border-zinc-300"
+                    }`}
+                  >
+                    {lvl.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Face Details: Freckles / Beauty Mark */}
+            <div className="space-y-1.5">
+              <span className="text-xs font-semibold text-zinc-700">
+                Finishing Detail
+              </span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: "none", label: "Clean Skin" },
+                    { id: "freckles", label: "Freckles" },
+                    { id: "beauty-mark", label: "Beauty Mark" },
+                  ] as { id: FaceDetailId; label: string }[]
+                ).map((det) => (
+                  <button
+                    key={det.id}
+                    type="button"
+                    onClick={() => patchMakeup({ faceDetail: det.id })}
+                    className={`rounded-xl border py-1.5 text-[11px] font-bold transition ${
+                      draft.makeup.faceDetail === det.id
+                        ? "border-zinc-900 bg-zinc-900 text-white"
+                        : "border-zinc-200 bg-white/80 text-zinc-700 hover:border-zinc-300"
+                    }`}
+                  >
+                    {det.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </>
         )}
 
         {activeTab === "hair" && (
           <>
-            {/* 6 Hairstyles (3 Long + 3 Short) */}
+            {/* 7 Stylish Hairstyles */}
             <div className="space-y-2">
               <span className="text-xs font-semibold text-zinc-700">
-                Hairstyle (6 Options — Long & Short)
+                Hairstyle (7 Stylish Options — Long & Short)
               </span>
               <div className="grid grid-cols-2 gap-2">
                 {HAIRSTYLES.map((style) => {
@@ -303,7 +576,7 @@ export default function CustomizationPanel({
                       key={style.id}
                       type="button"
                       onClick={() => onChange({ hairstyle: style.id })}
-                      className={`flex flex-col justify-between rounded-2xl border p-3 text-left transition ${
+                      className={`flex flex-col justify-between rounded-2xl border p-2.5 text-left transition ${
                         selected
                           ? "border-zinc-900 bg-zinc-900 text-white shadow-md"
                           : "border-zinc-200/80 bg-white/85 text-zinc-900 hover:border-zinc-300"
@@ -311,11 +584,11 @@ export default function CustomizationPanel({
                     >
                       <div className="mb-1 flex items-center justify-between gap-1">
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${
                             selected
                               ? "bg-white/20 text-white"
                               : style.length === "Long"
-                              ? "bg-purple-100 text-purple-700"
+                              ? "bg-pink-100 text-pink-700"
                               : "bg-sky-100 text-sky-700"
                           }`}
                         >
