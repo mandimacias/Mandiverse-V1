@@ -1,4 +1,4 @@
-import { Analytics } from '@vercel/analytics/next'
+import { CookieConsent } from '@/components/legal/cookie-consent'
 import type { Metadata, Viewport } from 'next'
 import { Unbounded, Space_Grotesk, Caveat } from 'next/font/google'
 import './globals.css'
@@ -42,7 +42,7 @@ export default function RootLayout({
     <html lang="en" className={`${spaceGrotesk.variable} ${unbounded.variable} ${caveat.variable}`}>
       <body className="antialiased overflow-hidden">
         {children}
-        {process.env.NODE_ENV === 'production' && <Analytics />}
+        <CookieConsent />
       </body>
     </html>
   )
