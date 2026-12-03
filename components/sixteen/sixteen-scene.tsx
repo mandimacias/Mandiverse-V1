@@ -9,6 +9,7 @@ import { worldMove } from "@/lib/world-controls"
 const PINK = "#FF8FD4"
 const BG = "#F3D9CB"
 const SPEED = 4.6
+const TURN_SPEED = 2.2
 const MODEL_URL = "/models/room-web-light.glb"
 
 // The model's floor spans x 0..14, z -11..0 with its surface at y≈0.13.
@@ -269,27 +270,27 @@ function Player({
     dx += worldMove.x
     dz += worldMove.y
 
+    // Left/right turns the avatar and the camera together; forward/back walks
+    // along the current heading, so the view swings around the room as you walk.
+    const turn = THREE.MathUtils.clamp(dx, -1, 1)
+    const forward = THREE.MathUtils.clamp(-dz, -1, 1)
+    if (turn) orbit.yaw -= turn * TURN_SPEED * dt
+
+    const fx = -Math.sin(orbit.yaw)
+    const fz = -Math.cos(orbit.yaw)
+    if (forward) {
+      g.position.x = THREE.MathUtils.clamp(g.position.x + fx * forward * SPEED * dt, -BOUND_X, BOUND_X)
+      g.position.z = THREE.MathUtils.clamp(g.position.z + fz * forward * SPEED * dt, BOUND_Z_MIN, BOUND_Z_MAX)
+    }
+    const heading = Math.atan2(fx, fz)
+    facing.current += (((heading - facing.current + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 10)
+    g.rotation.y = facing.current
+
     const s = smooth.current
     const ease = Math.min(1, dt * 10)
     s.yaw += (orbit.yaw - s.yaw) * ease
     s.pitch += (orbit.pitch - s.pitch) * ease
     s.dist += (orbit.dist - s.dist) * ease
-
-    if (dx || dz) {
-      const len = Math.hypot(dx, dz)
-      // rotate input so "forward" always means away from the camera
-      const cos = Math.cos(s.yaw)
-      const sin = Math.sin(s.yaw)
-      const ix = dx / len
-      const iz = dz / len
-      dx = ix * cos + iz * sin
-      dz = -ix * sin + iz * cos
-      g.position.x = THREE.MathUtils.clamp(g.position.x + dx * SPEED * dt, -BOUND_X, BOUND_X)
-      g.position.z = THREE.MathUtils.clamp(g.position.z + dz * SPEED * dt, BOUND_Z_MIN, BOUND_Z_MAX)
-      const target = Math.atan2(dx, dz)
-      facing.current += (((target - facing.current + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 10)
-      g.rotation.y = facing.current
-    }
 
     lookTarget.set(g.position.x, 1.1, g.position.z)
     const horiz = Math.cos(s.pitch) * s.dist

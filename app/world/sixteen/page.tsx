@@ -70,12 +70,13 @@ export default function SixteenWorldPage() {
         >
           {isTouch ? (
             <>
-              <b style={{ color: "#E656B0" }}>Joystick</b> to walk · <b style={{ color: "#E656B0" }}>Swipe</b> to look ·{" "}
+              <b style={{ color: "#E656B0" }}>Joystick</b> to walk and turn · <b style={{ color: "#E656B0" }}>Swipe</b> to look ·{" "}
               <b style={{ color: "#E656B0" }}>TAP</b> to interact
             </>
           ) : (
             <>
-              <b style={{ color: "#E656B0" }}>WASD</b> to walk · <b style={{ color: "#E656B0" }}>Drag</b> to look ·{" "}
+              <b style={{ color: "#E656B0" }}>W/S</b> to walk · <b style={{ color: "#E656B0" }}>A/D</b> to turn ·{" "}
+              <b style={{ color: "#E656B0" }}>Drag</b> to look ·{" "}
               <b style={{ color: "#E656B0" }}>Scroll</b> to zoom · <b style={{ color: "#E656B0" }}>E</b> to interact
             </>
           )}
