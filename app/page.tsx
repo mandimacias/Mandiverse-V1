@@ -6,7 +6,6 @@ import Link from "next/link"
 import dynamic from "next/dynamic"
 import type { Persona } from "@/lib/personas"
 import { WorldPanel } from "@/components/world-panel"
-import { AvatarBuilder } from "@/components/avatar-builder"
 
 const CosmicScene = dynamic(() => import("@/components/cosmic-scene").then((m) => m.CosmicScene), {
   ssr: false,
@@ -14,7 +13,6 @@ const CosmicScene = dynamic(() => import("@/components/cosmic-scene").then((m) =
 
 export default function Page() {
   const [selected, setSelected] = useState<Persona | null>(null)
-  const [builderOpen, setBuilderOpen] = useState(false)
 
   return (
     <main className="relative h-dvh w-full overflow-hidden">
@@ -56,16 +54,15 @@ export default function Page() {
           Click a Mandi to enter her world
         </div>
 
-        <button
-          onClick={() => setBuilderOpen(true)}
-          className="pointer-events-auto absolute bottom-11 left-1/2 -translate-x-1/2 cursor-pointer rounded-full border border-white/35 bg-transparent px-7 py-3.5 text-sm font-semibold tracking-[0.02em] text-foreground backdrop-blur-sm transition-all hover:border-foreground hover:bg-foreground hover:text-background hover:shadow-[0_0_40px_rgba(245,242,255,0.25)]"
+        <Link
+          href="/avatar"
+          className="pointer-events-auto absolute bottom-11 left-1/2 -translate-x-1/2 cursor-pointer whitespace-nowrap rounded-full border border-white/35 bg-transparent px-7 py-3.5 text-sm font-semibold tracking-[0.02em] text-foreground backdrop-blur-sm transition-all hover:border-foreground hover:bg-foreground hover:text-background hover:shadow-[0_0_40px_rgba(245,242,255,0.25)]"
         >
           Create Your Avatar
-        </button>
+        </Link>
       </div>
 
       <WorldPanel persona={selected} onClose={() => setSelected(null)} />
-      <AvatarBuilder open={builderOpen} onClose={() => setBuilderOpen(false)} />
     </main>
   )
 }
