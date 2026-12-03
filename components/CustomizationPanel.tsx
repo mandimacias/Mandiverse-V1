@@ -462,7 +462,7 @@ export default function CustomizationPanel({
           className="flex w-full items-center justify-center gap-2 rounded-2xl bg-zinc-950 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-zinc-950/20 transition hover:bg-zinc-800 active:scale-[0.98]"
         >
           <Footprints className="h-4 w-4 text-lime-300" />
-          Walk Around Website as {draft.name || "Persona"}
+          Enter 16 Mandi World as {draft.name || "Persona"}
         </button>
       </div>
     </div>

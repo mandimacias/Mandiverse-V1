@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   createBlankPersona,
   DEFAULT_PERSONAS,
@@ -15,31 +16,18 @@ import {
   persistPersonas,
   Persona,
   SKIN_TONES,
-  WORLD_ZONES,
-  WorldZone,
 } from "@/lib/avatar-personas";
 import StudioCanvas from "@/components/StudioCanvas";
-import WorldCanvas from "@/components/WorldCanvas";
 import CustomizationPanel from "@/components/CustomizationPanel";
 import PersonaDrawer from "@/components/PersonaDrawer";
-import ZoneModal from "@/components/ZoneModal";
 import {
-  ArrowDown,
   ArrowLeft,
-  ArrowRight,
-  ArrowUp,
   Camera,
   ChevronDown,
-  Compass,
   Footprints,
-  Hand,
-  MapPin,
   Sparkles,
   UserCheck,
-  Wand2,
 } from "lucide-react";
-
-type AppMode = "studio" | "world";
 
 export default function HomePage() {
   const [personas, setPersonas] = useState<Persona[]>(DEFAULT_PERSONAS);
@@ -47,19 +35,11 @@ export default function HomePage() {
   const [draft, setDraft] = useState<Persona>(DEFAULT_PERSONAS[0]);
   const [hydrated, setHydrated] = useState(false);
 
-  const [mode, setMode] = useState<AppMode>("studio");
+  const router = useRouter();
   const [cameraPreset, setCameraPreset] = useState<"full" | "face">("full");
   const [walkPreview, setWalkPreview] = useState(false);
-
-  // World exploration state
-  const [nearbyZone, setNearbyZone] = useState<WorldZone | null>(null);
-  const [openZone, setOpenZone] = useState<WorldZone | null>(null);
-  const [walkToPos, setWalkToPos] = useState<[number, number, number] | null>(null);
-  const [waveTrigger, setWaveTrigger] = useState(0);
   const [worldSwitcherOpen, setWorldSwitcherOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-
-  const mobileInputRef = useRef({ x: 0, z: 0 });
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -107,11 +87,6 @@ export default function HomePage() {
       draft.outfit !== savedActivePersona.outfit
     );
   }, [draft, savedActivePersona]);
-
-  const otherPersonas = useMemo(
-    () => personas.filter((p) => p.id !== activeId),
-    [personas, activeId]
-  );
 
   const handleDraftPatch = useCallback((patch: Partial<Persona>) => {
     setDraft((prev) => ({ ...prev, ...patch }));
@@ -172,7 +147,6 @@ export default function HomePage() {
     setPersonas((prev) => [fresh, ...prev]);
     setActiveId(fresh.id);
     setDraft(fresh);
-    setMode("studio");
     showToast(`Started new persona "${fresh.name}"`);
   }, [personas.length, showToast]);
 
@@ -210,28 +184,14 @@ export default function HomePage() {
     if (isDirty) {
       handleSaveCurrent();
     }
-    setMode("world");
-  }, [isDirty, handleSaveCurrent]);
-
-  const handleZoneModalAction = useCallback((zone: WorldZone) => {
-    setOpenZone(null);
-    if (
-      zone.id === "hero-stage" ||
-      zone.id === "lookbook-pedestal" ||
-      zone.id === "persona-lounge"
-    ) {
-      setMode("studio");
-    }
-  }, []);
-
-  const handleWalkTargetConsumed = useCallback(() => {
-    setWalkToPos(null);
-  }, []);
-
-  // Mobile D-pad helper
-  const setPad = (x: number, z: number) => {
-    mobileInputRef.current = { x, z };
-  };
+    persistPersonas(
+      personas.some((p) => p.id === draft.id)
+        ? personas.map((p) => (p.id === draft.id ? draft : p))
+        : [draft, ...personas]
+    );
+    persistActivePersonaId(draft.id);
+    router.push("/world/sixteen");
+  }, [isDirty, handleSaveCurrent, personas, draft, router]);
 
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[#EFEBF6]">
@@ -256,33 +216,7 @@ export default function HomePage() {
         </div>
         </div>
 
-        {/* Mode Switcher */}
-        <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-white/70 bg-white/80 p-1 shadow-md backdrop-blur-xl">
-          <button
-            type="button"
-            onClick={() => setMode("studio")}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
-              mode === "studio"
-                ? "bg-zinc-950 text-white shadow-xs"
-                : "text-zinc-600 hover:text-zinc-950"
-            }`}
-          >
-            <Wand2 className="h-3.5 w-3.5" />
-            Avatar Studio
-          </button>
-          <button
-            type="button"
-            onClick={handleEnterWorld}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
-              mode === "world"
-                ? "bg-zinc-950 text-white shadow-xs"
-                : "text-zinc-600 hover:text-zinc-950"
-            }`}
-          >
-            <Compass className="h-3.5 w-3.5" />
-            Walk Website
-          </button>
-        </div>
+
 
         {/* Active Persona Indicator / Quick Switcher */}
         <div className="pointer-events-auto relative">
@@ -347,7 +281,7 @@ export default function HomePage() {
       </header>
 
       {/* ===================== STUDIO MODE ===================== */}
-      {mode === "studio" && (
+      {true && (
         <div className="relative h-full w-full">
           {/* Full-screen 3D Turntable Studio */}
           <div className="absolute inset-0">
@@ -430,156 +364,6 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* ===================== EXPLORE (WALKABLE 3D WEBSITE) MODE ===================== */}
-      {mode === "world" && (
-        <div className="relative h-full w-full">
-          <WorldCanvas
-            activePersona={draft}
-            otherPersonas={otherPersonas}
-            onActiveZoneChange={setNearbyZone}
-            walkToPosition={walkToPos}
-            onWalkTargetConsumed={handleWalkTargetConsumed}
-            waveTrigger={waveTrigger}
-            mobileInputRef={mobileInputRef}
-          />
-
-          {/* Quick-Walk Website Map Pills (Top-Left under header) */}
-          <div className="pointer-events-none fixed top-16 left-3 z-20 flex flex-wrap gap-1.5 sm:left-4">
-            {WORLD_ZONES.map((zone) => {
-              const isHere = nearbyZone?.id === zone.id;
-              return (
-                <button
-                  key={zone.id}
-                  type="button"
-                  onClick={() => setWalkToPos(zone.position)}
-                  className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold shadow-xs backdrop-blur-xl transition active:scale-95 ${
-                    isHere
-                      ? "border-zinc-950 bg-zinc-950 text-white"
-                      : "border-white/70 bg-white/75 text-zinc-800 hover:bg-white"
-                  }`}
-                >
-                  <MapPin
-                    className="h-3 w-3"
-                    style={{ color: isHere ? "#bef264" : zone.accent }}
-                  />
-                  {zone.title}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Proximity Zone Prompt Banner (Bottom Center) */}
-          {nearbyZone && !openZone && (
-            <div className="fixed inset-x-0 bottom-20 z-20 flex justify-center px-4 sm:bottom-8">
-              <button
-                type="button"
-                onClick={() => setOpenZone(nearbyZone)}
-                className="flex items-center gap-3 rounded-full border border-white/70 bg-zinc-950/90 py-2.5 pr-3 pl-5 text-left text-white shadow-2xl backdrop-blur-xl transition hover:scale-[1.02] hover:bg-zinc-900 active:scale-95"
-              >
-                <div>
-                  <div className="text-[10px] font-bold tracking-[0.18em] text-lime-300 uppercase">
-                    {nearbyZone.badge} ZONE
-                  </div>
-                  <div className="text-sm font-bold">{nearbyZone.title}</div>
-                </div>
-                <span className="rounded-full bg-white px-3.5 py-1.5 text-xs font-extrabold text-zinc-950">
-                  Open →
-                </span>
-              </button>
-            </div>
-          )}
-
-          {/* Controls Legend + Wave Button (Bottom Left) */}
-          <div className="fixed bottom-4 left-4 z-20 hidden items-center gap-2 sm:flex">
-            <div className="flex items-center gap-3 rounded-full border border-white/70 bg-white/75 px-4 py-2 text-[11px] font-semibold text-zinc-700 shadow-sm backdrop-blur-xl">
-              <span>
-                <kbd className="rounded bg-zinc-900/10 px-1.5 py-0.5 font-bold">
-                  WASD
-                </kbd>{" "}
-                Walk
-              </span>
-              <span>
-                <kbd className="rounded bg-zinc-900/10 px-1.5 py-0.5 font-bold">
-                  Click Floor
-                </kbd>{" "}
-                Auto-Walk
-              </span>
-              <span>
-                <kbd className="rounded bg-zinc-900/10 px-1.5 py-0.5 font-bold">
-                  Drag
-                </kbd>{" "}
-                Orbit
-              </span>
-              <span>
-                <kbd className="rounded bg-zinc-900/10 px-1.5 py-0.5 font-bold">
-                  Space
-                </kbd>{" "}
-                Jump
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setWaveTrigger((n) => n + 1)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-white/85 px-3.5 py-2 text-xs font-bold text-zinc-900 shadow-sm backdrop-blur-xl transition hover:bg-white active:scale-95"
-            >
-              <Hand className="h-3.5 w-3.5 text-purple-600" />
-              Wave
-            </button>
-          </div>
-
-          {/* Mobile Touch D-Pad (Visible on small screens) */}
-          <div className="fixed right-4 bottom-4 z-20 grid grid-cols-3 gap-1 sm:hidden">
-            <div />
-            <button
-              type="button"
-              onPointerDown={() => setPad(0, -1)}
-              onPointerUp={() => setPad(0, 0)}
-              onPointerLeave={() => setPad(0, 0)}
-              className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/70 bg-white/80 text-zinc-900 shadow backdrop-blur-md active:bg-zinc-900 active:text-white"
-              aria-label="Walk forward"
-            >
-              <ArrowUp className="h-4 w-4" />
-            </button>
-            <div />
-            <button
-              type="button"
-              onPointerDown={() => setPad(-1, 0)}
-              onPointerUp={() => setPad(0, 0)}
-              onPointerLeave={() => setPad(0, 0)}
-              className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/70 bg-white/80 text-zinc-900 shadow backdrop-blur-md active:bg-zinc-900 active:text-white"
-              aria-label="Walk left"
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onPointerDown={() => setPad(0, 1)}
-              onPointerUp={() => setPad(0, 0)}
-              onPointerLeave={() => setPad(0, 0)}
-              className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/70 bg-white/80 text-zinc-900 shadow backdrop-blur-md active:bg-zinc-900 active:text-white"
-              aria-label="Walk backward"
-            >
-              <ArrowDown className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onPointerDown={() => setPad(1, 0)}
-              onPointerUp={() => setPad(0, 0)}
-              onPointerLeave={() => setPad(0, 0)}
-              className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/70 bg-white/80 text-zinc-900 shadow backdrop-blur-md active:bg-zinc-900 active:text-white"
-              aria-label="Walk right"
-            >
-              <ArrowRight className="h-4 w-4" />
-            </button>
-          </div>
-
-          <ZoneModal
-            zone={openZone}
-            onClose={() => setOpenZone(null)}
-            onAction={handleZoneModalAction}
-          />
-        </div>
-      )}
 
       {/* Subtle Toast Notification */}
       {toast && (

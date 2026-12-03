@@ -5,6 +5,7 @@ import { Html } from "@react-three/drei"
 import { useEffect, useMemo, useRef, useState } from "react"
 import * as THREE from "three"
 import { worldMove } from "@/lib/world-controls"
+import { WorldAvatar } from "@/components/world-avatar"
 
 const PINK = "#FF2E8B"
 const PINK_D = "#C10A63"
@@ -412,18 +413,7 @@ function Player({
 
   return (
     <group ref={ref} position={[0, 0, 3.2]}>
-      <mesh position={[0, 0.85, 0]}>
-        <capsuleGeometry args={[0.32, 0.75, 4, 12]} />
-        <meshStandardMaterial color={PINK} roughness={0.5} />
-      </mesh>
-      <mesh position={[0, 1.5, 0]}>
-        <sphereGeometry args={[0.27, 20, 20]} />
-        <meshStandardMaterial color="#E8B99A" />
-      </mesh>
-      <mesh position={[0, 1.56, 0]}>
-        <sphereGeometry args={[0.29, 20, 20, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
-        <meshStandardMaterial color="#3A2A22" />
-      </mesh>
+      <WorldAvatar height={1.75} />
     </group>
   )
 }

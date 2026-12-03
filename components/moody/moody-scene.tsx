@@ -5,6 +5,7 @@ import { Html } from "@react-three/drei"
 import { useEffect, useMemo, useRef, useState } from "react"
 import * as THREE from "three"
 import { worldMove } from "@/lib/world-controls"
+import { WorldAvatar } from "@/components/world-avatar"
 
 const MOODY = "#C4110C"
 const MOODY_GLOW = "#E8241A"
@@ -429,18 +430,7 @@ function Player({
 
   return (
     <group ref={ref} position={[0, 0, 4]}>
-      <mesh position={[0, 0.95, 0]}>
-        <capsuleGeometry args={[0.4, 0.9, 4, 12]} />
-        <meshStandardMaterial color={MOODY} roughness={0.5} />
-      </mesh>
-      <mesh position={[0, 1.7, 0]}>
-        <sphereGeometry args={[0.32, 20, 20]} />
-        <meshStandardMaterial color="#E8B99A" />
-      </mesh>
-      <mesh position={[0, 1.78, 0]}>
-        <sphereGeometry args={[0.34, 20, 20, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
-        <meshStandardMaterial color="#3A2A22" />
-      </mesh>
+      <WorldAvatar height={2} />
     </group>
   )
 }
