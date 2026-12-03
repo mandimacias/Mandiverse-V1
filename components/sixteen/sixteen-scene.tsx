@@ -15,9 +15,20 @@ const MODEL_URL = "/models/room-web-light.glb"
 // Shift it so the room is centered on the origin and the floor sits at y=0.
 const MODEL_OFFSET: [number, number, number] = [-7, -0.13, 5.5]
 
-// The room shell is one double-sided mesh; cut away its front wall and ceiling
-// so the follow camera can see into the room like a dollhouse.
-const CUTAWAY = [new THREE.Plane(new THREE.Vector3(0, 0, -1), 5.2), new THREE.Plane(new THREE.Vector3(0, -1, 0), 5.3)]
+// The room shell is one double-sided mesh. The ceiling is always cut away, and
+// VIEW_CUT is re-aimed every frame so whichever walls sit between the orbiting
+// camera and the avatar are sliced off, dollhouse-style.
+const CEILING_CUT = new THREE.Plane(new THREE.Vector3(0, -1, 0), 5.3)
+const VIEW_CUT = new THREE.Plane(new THREE.Vector3(0, 0, -1), 5.2)
+const SHELL_PLANES = [VIEW_CUT, CEILING_CUT]
+const WALL_PLANES = [VIEW_CUT]
+const VIEW_CUT_MARGIN = 2.4
+
+const orbit = { yaw: 0, pitch: 0.55, dist: 7.2 }
+const PITCH_MIN = 0.2
+const PITCH_MAX = 1.3
+const DIST_MIN = 3.5
+const DIST_MAX = 11
 
 const BOUND_X = 6.4
 const BOUND_Z_MIN = -4.9
@@ -50,37 +61,26 @@ const HOTSPOTS: HotspotData[] = [
 function RoomModel() {
   const { scene } = useGLTF(MODEL_URL, true)
   useEffect(() => {
-    const info: string[] = []
+    scene.updateMatrixWorld(true)
+    const box = new THREE.Box3()
+    const root = new THREE.Matrix4().copy(scene.matrixWorld).invert()
     scene.traverse((o) => {
-      const l = o as THREE.Light
-      if (l.isLight) info.push(`light ${o.type} ${o.name} i=${l.intensity} c=${l.color.getHexString()}`)
       const m = o as THREE.Mesh
-      if (m.isMesh && ["body", "Floor", "gm", "Bulb", "LED"].includes(o.name)) {
-        const mat = m.material as THREE.MeshStandardMaterial
-        info.push(
-          `mesh ${o.name} type=${mat.type} map=${!!mat.map} emap=${!!mat.emissiveMap} same=${mat.map === mat.emissiveMap} em=${mat.emissive?.getHexString()} ei=${mat.emissiveIntensity}`,
-        )
+      if (!m.isMesh || o.name === "Floor") return
+      const isShell = o.name === "body"
+      // Things mounted on or pushed against a wall (posters, window, bed, shelves)
+      // get sliced with the wall so they don't float in front of the camera.
+      box.setFromObject(m).applyMatrix4(root)
+      const nearWall = box.min.x < 1.2 || box.max.x > 12.8 || box.min.z < -9.8 || box.max.z > -1.2
+      if (!isShell && !nearWall) return
+      const planes = isShell ? SHELL_PLANES : WALL_PLANES
+      const apply = (mat: THREE.Material) => {
+        const own = mat.clone()
+        own.clippingPlanes = planes
+        return own
       }
+      m.material = Array.isArray(m.material) ? m.material.map(apply) : apply(m.material)
     })
-    let total = 0
-    let withEmap = 0
-    let whiteEm = 0
-    scene.traverse((o) => {
-      const m = o as THREE.Mesh
-      if (!m.isMesh) return
-      const mat = m.material as THREE.MeshStandardMaterial
-      total++
-      if (mat.emissiveMap) withEmap++
-      if (mat.emissive?.getHexString() === "ffffff") whiteEm++
-    })
-    info.push(`total=${total} withEmap=${withEmap} whiteEm=${whiteEm}`)
-    const body = scene.getObjectByName("body") as THREE.Mesh | undefined
-    if (body) {
-      const mat = body.material as THREE.MeshStandardMaterial
-      mat.clippingPlanes = CUTAWAY
-      mat.needsUpdate = true
-    }
-    console.log("[v0] room:", info.join(" || "))
   }, [scene])
   return <primitive object={scene} position={MODEL_OFFSET} />
 }
@@ -135,6 +135,7 @@ function Hotspot({
         visible={false}
         onClick={(e) => {
           e.stopPropagation()
+          if (e.delta > 6) return
           onOpen(data.type)
         }}
         onPointerOver={(e) => {
@@ -180,13 +181,60 @@ function Player({
   onActive: (h: HotspotData | null) => void
   onOpen: (t: HotspotType) => void
 }) {
-  const { camera } = useThree()
+  const { camera, gl } = useThree()
   const ref = useRef<THREE.Group>(null)
   const keys = useRef<Record<string, boolean>>({})
   const facing = useRef(0)
   const near = useRef<HotspotData | null>(null)
   const lastActive = useRef<string | null>(null)
   const camTarget = useMemo(() => new THREE.Vector3(), [])
+  const lookTarget = useMemo(() => new THREE.Vector3(), [])
+  const cutNormal = useMemo(() => new THREE.Vector3(), [])
+  const cutPoint = useMemo(() => new THREE.Vector3(), [])
+  const smooth = useRef({ yaw: orbit.yaw, pitch: orbit.pitch, dist: orbit.dist })
+
+  useEffect(() => {
+    const el = gl.domElement
+    el.style.touchAction = "none"
+    let dragId: number | null = null
+    let lastX = 0
+    let lastY = 0
+    const down = (e: PointerEvent) => {
+      dragId = e.pointerId
+      lastX = e.clientX
+      lastY = e.clientY
+    }
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== dragId) return
+      const speed = e.pointerType === "touch" ? 0.008 : 0.006
+      orbit.yaw -= (e.clientX - lastX) * speed
+      orbit.pitch = THREE.MathUtils.clamp(orbit.pitch + (e.clientY - lastY) * 0.004, PITCH_MIN, PITCH_MAX)
+      lastX = e.clientX
+      lastY = e.clientY
+      if (dragId !== null) el.style.cursor = "grabbing"
+    }
+    const up = (e: PointerEvent) => {
+      if (e.pointerId !== dragId) return
+      dragId = null
+      el.style.cursor = ""
+    }
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault()
+      orbit.dist = THREE.MathUtils.clamp(orbit.dist + e.deltaY * 0.01, DIST_MIN, DIST_MAX)
+    }
+    el.addEventListener("pointerdown", down)
+    window.addEventListener("pointermove", move)
+    window.addEventListener("pointerup", up)
+    window.addEventListener("pointercancel", up)
+    el.addEventListener("wheel", wheel, { passive: false })
+    return () => {
+      el.removeEventListener("pointerdown", down)
+      window.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerup", up)
+      window.removeEventListener("pointercancel", up)
+      el.removeEventListener("wheel", wheel)
+    }
+  }, [gl])
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -221,10 +269,21 @@ function Player({
     dx += worldMove.x
     dz += worldMove.y
 
+    const s = smooth.current
+    const ease = Math.min(1, dt * 10)
+    s.yaw += (orbit.yaw - s.yaw) * ease
+    s.pitch += (orbit.pitch - s.pitch) * ease
+    s.dist += (orbit.dist - s.dist) * ease
+
     if (dx || dz) {
       const len = Math.hypot(dx, dz)
-      dx /= len
-      dz /= len
+      // rotate input so "forward" always means away from the camera
+      const cos = Math.cos(s.yaw)
+      const sin = Math.sin(s.yaw)
+      const ix = dx / len
+      const iz = dz / len
+      dx = ix * cos + iz * sin
+      dz = -ix * sin + iz * cos
       g.position.x = THREE.MathUtils.clamp(g.position.x + dx * SPEED * dt, -BOUND_X, BOUND_X)
       g.position.z = THREE.MathUtils.clamp(g.position.z + dz * SPEED * dt, BOUND_Z_MIN, BOUND_Z_MAX)
       const target = Math.atan2(dx, dz)
@@ -232,14 +291,23 @@ function Player({
       g.rotation.y = facing.current
     }
 
-    // camera follows from the open (cut-away) front, staying between the side walls
+    lookTarget.set(g.position.x, 1.1, g.position.z)
+    const horiz = Math.cos(s.pitch) * s.dist
     camTarget.set(
-      THREE.MathUtils.clamp(g.position.x, -5.8, 5.8),
-      4.6,
-      THREE.MathUtils.clamp(g.position.z + 6, 1.5, 9),
+      lookTarget.x + Math.sin(s.yaw) * horiz,
+      lookTarget.y + Math.sin(s.pitch) * s.dist,
+      lookTarget.z + Math.cos(s.yaw) * horiz,
     )
-    camera.position.lerp(camTarget, 0.08)
-    camera.lookAt(g.position.x, g.position.y + 1.0, g.position.z - 1)
+    camera.position.lerp(camTarget, Math.min(1, dt * 8))
+    camera.lookAt(lookTarget)
+
+    // slice away everything on the camera's side of the avatar
+    cutNormal.set(lookTarget.x - camera.position.x, 0, lookTarget.z - camera.position.z)
+    if (cutNormal.lengthSq() > 1e-4) {
+      cutNormal.normalize()
+      cutPoint.copy(lookTarget).addScaledVector(cutNormal, -VIEW_CUT_MARGIN)
+      VIEW_CUT.setFromNormalAndCoplanarPoint(cutNormal, cutPoint)
+    }
 
     let closest: HotspotData | null = null
     let closestDist = 2.4
