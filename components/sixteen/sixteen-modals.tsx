@@ -1,8 +1,9 @@
 "use client"
 
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { X } from "lucide-react"
 import type { HotspotType } from "./sixteen-scene"
+import { PLAYLIST_EVENT } from "./world-music"
 
 const PINK = "#FF8FD4"
 const PINK_D = "#E656B0"
@@ -108,6 +109,14 @@ function Playlist({ onClose }: { onClose: () => void }) {
     { n: "02", t: "Groupie", id: "2cUxKbmQRo3m9oab2dzLra" },
     { n: "03", t: "Make Me Your Star", id: "0f7MBV6WN8t30Anj6iiRRm" },
   ]
+
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent(PLAYLIST_EVENT, { detail: true }))
+    return () => {
+      window.dispatchEvent(new CustomEvent(PLAYLIST_EVENT, { detail: false }))
+    }
+  }, [])
+
   return (
     <Shell eyebrow="Speaker" title="Sixteen's Playlist" onClose={onClose}>
       {tracks.map((tr) => (

@@ -5,21 +5,36 @@ import { Headphones, Volume2, VolumeX } from "lucide-react"
 
 const MUSIC_SRC = "/audio/MMYS_INSTRUMENTAL.m4a"
 const MUSIC_VOLUME = 0.6
+export const PLAYLIST_EVENT = "sixteen:playlist-open"
 
 export function WorldMusic() {
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const [entered, setEntered] = useState(false)
   const [muted, setMuted] = useState(false)
+  const pausedForPlaylistRef = useRef(false)
 
   useEffect(() => {
     const onVisibility = () => {
       const audio = audioRef.current
       if (!audio || !entered) return
       if (document.hidden) audio.pause()
-      else if (!muted) audio.play().catch(() => {})
+      else if (!muted && !pausedForPlaylistRef.current) audio.play().catch(() => {})
     }
     document.addEventListener("visibilitychange", onVisibility)
     return () => document.removeEventListener("visibilitychange", onVisibility)
+  }, [entered, muted])
+
+  useEffect(() => {
+    const onPlaylist = (event: Event) => {
+      const open = (event as CustomEvent<boolean>).detail
+      pausedForPlaylistRef.current = open
+      const audio = audioRef.current
+      if (!audio || !entered) return
+      if (open) audio.pause()
+      else if (!muted && !document.hidden) audio.play().catch(() => {})
+    }
+    window.addEventListener(PLAYLIST_EVENT, onPlaylist)
+    return () => window.removeEventListener(PLAYLIST_EVENT, onPlaylist)
   }, [entered, muted])
 
   const enterWorld = () => {
@@ -36,7 +51,7 @@ export function WorldMusic() {
     if (!audio) return
     const next = !muted
     audio.muted = next
-    if (!next) audio.play().catch(() => {})
+    if (!next && !pausedForPlaylistRef.current) audio.play().catch(() => {})
     setMuted(next)
   }
 
