@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import Image from "next/image"
+import Link from "next/link"
 import dynamic from "next/dynamic"
 import type { Persona } from "@/lib/personas"
 import { WorldPanel } from "@/components/world-panel"
@@ -24,6 +25,13 @@ export default function Page() {
         <p className="absolute left-1/2 top-[30px] -translate-x-1/2 text-[11px] font-semibold uppercase tracking-[0.28em] text-muted-foreground">
           Mandi Macias
         </p>
+
+        <Link
+          href="/account"
+          className="pointer-events-auto absolute right-6 top-5 rounded-full border border-white/35 px-5 py-2 text-xs font-semibold tracking-[0.04em] text-foreground backdrop-blur-sm transition-colors hover:border-foreground hover:bg-foreground hover:text-background"
+        >
+          Fan Login
+        </Link>
 
         <div className="absolute left-1/2 top-[16%] w-[min(760px,82vw)] -translate-x-1/2 select-none text-center">
           <Image
