@@ -79,13 +79,26 @@ export default function SixteenWorldPage() {
               <b style={{ color: "#E656B0" }}>W/S</b> to walk · <b style={{ color: "#E656B0" }}>A/D</b> to turn ·{" "}
               <b style={{ color: "#E656B0" }}>Drag</b> to look ·{" "}
               <b style={{ color: "#E656B0" }}>Scroll</b> to zoom · <b style={{ color: "#E656B0" }}>E</b> to interact ·{" "}
-              Walk into a <b style={{ color: "#E656B0" }}>bean bag</b> to sit
+              <b style={{ color: "#E656B0" }}>Space</b> to jump (hold it on the bed)
             </>
           )}
         </div>
       </div>
 
       {isTouch && <WorldTouchControls accent="#FF8FD4" accentText="#3A2734" near={near} />}
+      {isTouch && (
+        <button
+          type="button"
+          aria-label="Jump"
+          onPointerDown={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: " " }))}
+          onPointerUp={() => window.dispatchEvent(new KeyboardEvent("keyup", { key: " " }))}
+          onPointerCancel={() => window.dispatchEvent(new KeyboardEvent("keyup", { key: " " }))}
+          className="pointer-events-auto fixed bottom-[132px] right-9 z-20 flex h-14 w-14 touch-none select-none items-center justify-center rounded-full border-2 font-[family-name:var(--font-unbounded)] text-[11px] font-extrabold shadow-lg backdrop-blur-sm"
+          style={{ background: "rgba(255,255,255,0.7)", borderColor: "#FF8FD4", color: "#3A2734" }}
+        >
+          JUMP
+        </button>
+      )}
 
       <SixteenModals active={modal} onClose={() => setModal(null)} />
 

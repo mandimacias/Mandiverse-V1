@@ -16,7 +16,19 @@ function loadActivePersona(): Persona {
  * Renders the visitor's active persona from the Avatar Studio. Place it inside
  * the moving player group; it reads that group's motion to drive the walk cycle.
  */
-export function WorldAvatar({ height = 1.75, sitting = false }: { height?: number; sitting?: boolean }) {
+export function WorldAvatar({
+  height = 1.75,
+  sitting = false,
+  hugging = false,
+  airborne = false,
+  walkInPlace = false,
+}: {
+  height?: number
+  sitting?: boolean
+  hugging?: boolean
+  airborne?: boolean
+  walkInPlace?: boolean
+}) {
   const [persona, setPersona] = useState<Persona | null>(null)
   const holder = useRef<THREE.Group>(null)
   const lastPos = useMemo(() => new THREE.Vector3(), [])
@@ -24,6 +36,8 @@ export function WorldAvatar({ height = 1.75, sitting = false }: { height?: numbe
   const speed = useRef(0)
   const primed = useRef(false)
   const sitBlend = useRef(0)
+  const hugBlend = useRef(0)
+  const airBlend = useRef(0)
 
   useEffect(() => {
     setPersona(loadActivePersona())
@@ -53,10 +67,30 @@ export function WorldAvatar({ height = 1.75, sitting = false }: { height?: numbe
     speed.current += (Math.min(raw, 6) - speed.current) * Math.min(1, dt * 10)
     sitBlend.current += ((sitting ? 1 : 0) - sitBlend.current) * Math.min(1, dt * 8)
     const k = sitBlend.current
-    // Sliding onto a seat moves the group, which would otherwise read as walking.
-    rig.updateAnimation(state.clock.elapsedTime, speed.current < 0.05 || k > 0.05 ? 0 : speed.current)
+    hugBlend.current += ((hugging ? 1 : 0) - hugBlend.current) * Math.min(1, dt * 7)
+    airBlend.current += ((airborne ? 1 : 0) - airBlend.current) * Math.min(1, dt * 12)
+    const hk = hugBlend.current
+    const ak = airBlend.current
+    // Sliding onto a seat or into a hug moves the group, which would otherwise read as walking.
+    const gait = walkInPlace ? 3 : speed.current < 0.05 || k > 0.05 || hk > 0.05 ? 0 : speed.current
+    rig.updateAnimation(state.clock.elapsedTime, gait)
+    const lerp = THREE.MathUtils.lerp
+    if (hk > 0.001) {
+      const squeeze = Math.sin(state.clock.elapsedTime * 3) * 0.06
+      rig.torso.rotation.x = lerp(rig.torso.rotation.x, 0.16, hk)
+      rig.leftArm.rotation.x = lerp(rig.leftArm.rotation.x, -1.35, hk)
+      rig.rightArm.rotation.x = lerp(rig.rightArm.rotation.x, -1.35, hk)
+      rig.leftArm.rotation.z = lerp(rig.leftArm.rotation.z, -0.45 - squeeze, hk)
+      rig.rightArm.rotation.z = lerp(rig.rightArm.rotation.z, 0.45 + squeeze, hk)
+      for (const fore of [rig.leftForearm, rig.rightForearm]) fore.rotation.x = lerp(fore.rotation.x, -1.0, hk)
+    }
+    if (ak > 0.001) {
+      for (const leg of [rig.leftLeg, rig.rightLeg]) leg.rotation.x = lerp(leg.rotation.x, -0.55, ak)
+      for (const shin of [rig.leftShin, rig.rightShin]) shin.rotation.x = lerp(shin.rotation.x, 0.95, ak)
+      rig.leftArm.rotation.z = lerp(rig.leftArm.rotation.z, 1.1, ak)
+      rig.rightArm.rotation.z = lerp(rig.rightArm.rotation.z, -1.1, ak)
+    }
     if (k > 0.001) {
-      const lerp = THREE.MathUtils.lerp
       rig.hips.position.y = lerp(rig.hips.position.y, rig.baseHipY * 0.55, k)
       rig.torso.rotation.x = lerp(rig.torso.rotation.x, -0.22, k)
       for (const leg of [rig.leftLeg, rig.rightLeg]) leg.rotation.x = lerp(leg.rotation.x, -1.35, k)

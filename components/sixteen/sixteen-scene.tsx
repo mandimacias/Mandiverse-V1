@@ -4,6 +4,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber"
 import { Html, useGLTF, useProgress } from "@react-three/drei"
 import { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import * as THREE from "three"
+import { Heart } from "lucide-react"
 import { worldMove } from "@/lib/world-controls"
 import { WorldAvatar } from "@/components/world-avatar"
 
@@ -102,13 +103,35 @@ function seatNear(x: number, z: number, margin: number) {
 const downRay = new THREE.Raycaster()
 const rayOrigin = new THREE.Vector3()
 const DOWN = new THREE.Vector3(0, -1, 0)
-function surfaceHeight(x: number, z: number) {
-  if (!walkables.length) return 0
+type SurfaceKind = "floor" | "bed" | "treadmill"
+function kindOf(o: THREE.Object3D | null): SurfaceKind {
+  for (let n = o; n; n = n.parent) {
+    if (/^Bed/i.test(n.name)) return "bed"
+    if (/^Treadmill/i.test(n.name)) return "treadmill"
+  }
+  return "floor"
+}
+function surfaceAt(x: number, z: number): { y: number; kind: SurfaceKind } {
+  if (!walkables.length) return { y: 0, kind: "floor" }
   rayOrigin.set(x, 4, z)
   downRay.set(rayOrigin, DOWN)
   const hit = downRay.intersectObjects(walkables, true)[0]
-  return hit ? hit.point.y : 0
+  return hit ? { y: hit.point.y, kind: kindOf(hit.object) } : { y: 0, kind: "floor" }
 }
+function surfaceHeight(x: number, z: number) {
+  return surfaceAt(x, z).y
+}
+
+const GRAVITY = 20
+const FLOOR_JUMP = 4.6
+const BED_JUMP = 7.4
+
+// The giant bunny sits against the left wall beside the bed; she hugs it facing the wall.
+const BUNNY_SPOT = { x: -5.78, z: 1.1, heading: -Math.PI / 2 }
+const HUG_TIME = 3.4
+const HUG_FEELINGS = ["So soft...", "Feeling loved", "Best hug ever", "Instant calm", "Missed you, Bun", "Safe and cozy"]
+
+const TREADMILL = { x: 6.23, z: -1.3, heading: Math.PI }
 
 export type HotspotType = "diary" | "playlist" | "quiz" | "game"
 
@@ -132,6 +155,16 @@ const HOTSPOTS: HotspotData[] = [
   },
   { id: "photos", label: "Quiz", type: "quiz", pos: [6.1, 0, 1.0], target: { size: [0.6, 2.4, 2.8], y: 2.3 } },
 ]
+
+// Not a modal hotspot: E here starts a hug instead of opening anything.
+const BUNNY_PROMPT: HotspotData = {
+  id: "bunny",
+  label: "Hug Bunny",
+  type: "game",
+  pos: [BUNNY_SPOT.x, 0, BUNNY_SPOT.z],
+  target: { size: [0, 0, 0], y: 0 },
+}
+const BUNNY_RANGE = 1.3
 
 /* ---------- Room model ---------- */
 function RoomModel() {
@@ -276,10 +309,23 @@ function Hotspot({
 function Player({
   onActive,
   onOpen,
+  onTreadmill,
 }: {
   onActive: (h: HotspotData | null) => void
   onOpen: (t: HotspotType) => void
+  onTreadmill: (on: boolean) => void
 }) {
+  const [hugFeeling, setHugFeeling] = useState<string | null>(null)
+  const [airborne, setAirborne] = useState(false)
+  const [walkInPlace, setWalkInPlace] = useState(false)
+  const hugUntil = useRef(0)
+  const hugRequest = useRef(false)
+  const hugEndRequest = useRef(false)
+  const jumpRequest = useRef(false)
+  const vy = useRef(0)
+  const inAir = useRef(false)
+  const onTreadmillRef = useRef(false)
+  const walkInPlaceRef = useRef(false)
   const { camera, gl } = useThree()
   const ref = useRef<THREE.Group>(null)
   const keys = useRef<Record<string, boolean>>({})
@@ -349,15 +395,25 @@ function Player({
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase()
       keys.current[k] = true
+      if (k === " ") e.preventDefault()
       if (e.repeat) return
       if (seatRef.current) {
         if (k === "e" || MOVE_KEYS.has(k)) standRequest.current = true
+        return
+      }
+      if (hugUntil.current) {
+        if (k === "e" || MOVE_KEYS.has(k)) hugEndRequest.current = true
+        return
+      }
+      if (k === " ") {
+        jumpRequest.current = true
         return
       }
       if (k !== "e") return
       // The Diary hotspot sits between the table and a bean bag, so E goes to whichever is closer.
       const seatTarget = touchingSeat.current
       if (seatTarget && (!near.current || seatDist.current < nearDist.current)) sitRequest.current = seatTarget
+      else if (near.current?.id === BUNNY_PROMPT.id) hugRequest.current = true
       else if (near.current) onOpen(near.current.type)
     }
     const up = (e: KeyboardEvent) => {
@@ -371,7 +427,8 @@ function Player({
     }
   }, [onOpen])
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
+    const now = state.clock.elapsedTime
     const dt = Math.min(delta, 0.05)
     const g = ref.current
     if (!g) return
@@ -413,7 +470,28 @@ function Player({
         g.position.y += (current.lift - g.position.y) * settle
         targetFacing = current.heading
       }
+    } else if (hugUntil.current) {
+      const stickPushed = Math.abs(worldMove.x) + Math.abs(worldMove.y) > 0.5
+      if (hugEndRequest.current || stickPushed || now > hugUntil.current) {
+        hugEndRequest.current = false
+        hugUntil.current = 0
+        setHugFeeling(null)
+      } else {
+        const settle = Math.min(1, dt * 8)
+        g.position.x += (BUNNY_SPOT.x - g.position.x) * settle
+        g.position.z += (BUNNY_SPOT.z - g.position.z) * settle
+        g.position.y += (0 - g.position.y) * settle
+        targetFacing = BUNNY_SPOT.heading
+      }
     } else {
+      if (hugRequest.current) {
+        hugRequest.current = false
+        if (!inAir.current) {
+          hugUntil.current = now + HUG_TIME
+          hugEndRequest.current = false
+          setHugFeeling(HUG_FEELINGS[Math.floor(Math.random() * HUG_FEELINGS.length)])
+        }
+      }
       if (forward) {
         // Resolve each axis separately so the avatar slides along furniture edges.
         const canStand = (x: number, z: number) => !blocked(x, z) && surfaceHeight(x, z) <= MAX_STEP_HEIGHT
@@ -429,7 +507,49 @@ function Player({
       } else {
         pushTime.current = 0
       }
-      g.position.y += (surfaceHeight(g.position.x, g.position.z) - g.position.y) * Math.min(1, dt * 14)
+      const ground = surfaceAt(g.position.x, g.position.z)
+      if (jumpRequest.current) {
+        jumpRequest.current = false
+        if (!inAir.current) {
+          vy.current = ground.kind === "bed" ? BED_JUMP : FLOOR_JUMP
+          inAir.current = true
+        }
+      }
+      if (inAir.current) {
+        vy.current -= GRAVITY * dt
+        g.position.y += vy.current * dt
+        if (g.position.y <= ground.y && vy.current <= 0) {
+          g.position.y = ground.y
+          // Holding Space on the bed keeps her bouncing.
+          if (ground.kind === "bed" && k[" "]) vy.current = BED_JUMP
+          else {
+            vy.current = 0
+            inAir.current = false
+          }
+        }
+      } else if (g.position.y - ground.y > 0.25) {
+        // Stepped off the edge of the bed or treadmill.
+        vy.current = 0
+        inAir.current = true
+      } else {
+        g.position.y += (ground.y - g.position.y) * Math.min(1, dt * 14)
+      }
+
+      const standingOnTreadmill = ground.kind === "treadmill" && !inAir.current
+      if (standingOnTreadmill !== onTreadmillRef.current) {
+        onTreadmillRef.current = standingOnTreadmill
+        onTreadmill(standingOnTreadmill)
+      }
+      // Standing still on a running treadmill: line up with the belt and keep walking.
+      const treadWalk = standingOnTreadmill && !forward && !turn
+      if (treadWalk) {
+        g.position.x += (TREADMILL.x - g.position.x) * Math.min(1, dt * 3)
+        targetFacing = TREADMILL.heading
+      }
+      if (treadWalk !== walkInPlaceRef.current) {
+        walkInPlaceRef.current = treadWalk
+        setWalkInPlace(treadWalk)
+      }
       const touching = seatNear(g.position.x, g.position.z, AVATAR_RADIUS + 0.35)
       touchingSeat.current = touching
       seatDist.current = touching
@@ -486,6 +606,11 @@ function Player({
         closest = h
       }
     }
+    const bunnyDist = Math.hypot(g.position.x - BUNNY_SPOT.x, g.position.z - BUNNY_SPOT.z)
+    if (bunnyDist < BUNNY_RANGE && bunnyDist < closestDist && !hugUntil.current && !seatRef.current) {
+      closestDist = bunnyDist
+      closest = BUNNY_PROMPT
+    }
     near.current = closest
     nearDist.current = closestDist
     const id = closest ? closest.id : null
@@ -497,7 +622,178 @@ function Player({
 
   return (
     <group ref={ref} position={[0, 0, 2.6]}>
-      <WorldAvatar height={1.75} sitting={seated} />
+      <WorldAvatar
+        height={1.75}
+        sitting={seated}
+        hugging={hugFeeling !== null}
+        airborne={airborne}
+        walkInPlace={walkInPlace}
+      />
+      <AirborneSync inAir={inAir} airborne={airborne} setAirborne={setAirborne} />
+      {hugFeeling && <ThoughtBubble key={hugFeeling + hugUntil.current} text={hugFeeling} />}
+    </group>
+  )
+}
+
+// Mirrors the per-frame airborne flag into React state only when it flips.
+function AirborneSync({
+  inAir,
+  airborne,
+  setAirborne,
+}: {
+  inAir: React.MutableRefObject<boolean>
+  airborne: boolean
+  setAirborne: (v: boolean) => void
+}) {
+  useFrame(() => {
+    if (inAir.current !== airborne) setAirborne(inAir.current)
+  })
+  return null
+}
+
+function ThoughtBubble({ text }: { text: string }) {
+  return (
+    <Html position={[0, 2.25, 0]} center distanceFactor={9} zIndexRange={[20, 0]}>
+      <style>{`
+        @keyframes sixteen-thought-pop {
+          0% { transform: translateY(10px) scale(0.4); opacity: 0 }
+          60% { transform: translateY(-2px) scale(1.06); opacity: 1 }
+          100% { transform: translateY(0) scale(1); opacity: 1 }
+        }
+        @keyframes sixteen-thought-float {
+          0%, 100% { transform: translateY(0) }
+          50% { transform: translateY(-4px) }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .sixteen-thought, .sixteen-thought > div { animation: none !important }
+        }
+      `}</style>
+      <div
+        className="sixteen-thought"
+        role="status"
+        style={{
+          pointerEvents: "none",
+          position: "relative",
+          transformOrigin: "20% 100%",
+          animation: "sixteen-thought-pop .45s cubic-bezier(.3,1.5,.6,1) both",
+          fontFamily: "var(--font-unbounded), sans-serif",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            whiteSpace: "nowrap",
+            padding: "10px 16px",
+            borderRadius: 999,
+            background: "#FFFFFF",
+            color: "#3A2734",
+            fontSize: 14,
+            fontWeight: 700,
+            boxShadow: `0 6px 18px rgba(58,39,52,0.18), 0 0 0 2px ${PINK}`,
+            animation: "sixteen-thought-float 2.4s ease-in-out .45s infinite",
+          }}
+        >
+          <Heart size={16} fill={PINK} color={PINK} aria-hidden />
+          {text}
+        </div>
+        <span
+          aria-hidden
+          style={{
+            position: "absolute",
+            left: 18,
+            bottom: -12,
+            width: 11,
+            height: 11,
+            borderRadius: 999,
+            background: "#FFFFFF",
+            boxShadow: `0 0 0 2px ${PINK}`,
+          }}
+        />
+        <span
+          aria-hidden
+          style={{
+            position: "absolute",
+            left: 10,
+            bottom: -22,
+            width: 6,
+            height: 6,
+            borderRadius: 999,
+            background: "#FFFFFF",
+            boxShadow: `0 0 0 2px ${PINK}`,
+          }}
+        />
+      </div>
+    </Html>
+  )
+}
+
+/* ---------- Treadmill: moving belt + lit console while she's on it ---------- */
+function TreadmillFx({ on }: { on: boolean }) {
+  const belt = useRef<THREE.Mesh>(null)
+  const beltMat = useRef<THREE.MeshBasicMaterial>(null)
+  const glow = useRef<THREE.PointLight>(null)
+  const placed = useRef(false)
+  const texture = useMemo(() => {
+    const c = document.createElement("canvas")
+    c.width = 32
+    c.height = 128
+    const ctx = c.getContext("2d")!
+    ctx.fillStyle = "#2A2228"
+    ctx.fillRect(0, 0, 32, 128)
+    ctx.fillStyle = "#4A3C46"
+    for (let y = 0; y < 128; y += 16) ctx.fillRect(0, y, 32, 5)
+    const t = new THREE.CanvasTexture(c)
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    t.repeat.set(1, 4)
+    return t
+  }, [])
+  useEffect(() => () => texture.dispose(), [texture])
+
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05)
+    if (!placed.current && walkables.length && belt.current) {
+      belt.current.position.y = surfaceHeight(TREADMILL.x, TREADMILL.z) + 0.015
+      placed.current = true
+    }
+    if (on) texture.offset.y += dt * 1.6
+    if (beltMat.current) beltMat.current.opacity += ((on ? 1 : 0) - beltMat.current.opacity) * Math.min(1, dt * 6)
+    if (glow.current) glow.current.intensity += ((on ? 3 : 0) - glow.current.intensity) * Math.min(1, dt * 6)
+  })
+
+  return (
+    <group>
+      <mesh ref={belt} rotation={[-Math.PI / 2, 0, 0]} position={[TREADMILL.x, 0.2, -1.2]}>
+        <planeGeometry args={[0.46, 1.5]} />
+        <meshBasicMaterial ref={beltMat} map={texture} transparent opacity={0} depthWrite={false} />
+      </mesh>
+      <pointLight ref={glow} color={PINK} intensity={0} distance={2.6} decay={1.5} position={[TREADMILL.x, 1.7, -2.3]} />
+      {on && (
+        <Html position={[TREADMILL.x, 2.05, -2.4]} center distanceFactor={9} zIndexRange={[6, 0]}>
+          <div
+            role="status"
+            style={{
+              pointerEvents: "none",
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              whiteSpace: "nowrap",
+              padding: "5px 12px",
+              borderRadius: 999,
+              background: "#3A2734",
+              color: "#FFFFFF",
+              fontFamily: "var(--font-unbounded), sans-serif",
+              fontSize: 11,
+              fontWeight: 700,
+              letterSpacing: "0.04em",
+            }}
+          >
+            <span aria-hidden style={{ width: 7, height: 7, borderRadius: 999, background: PINK }} />
+            ON · 3.2 MPH
+          </div>
+        </Html>
+      )}
     </group>
   )
 }
@@ -511,6 +807,7 @@ function Experience({
   onOpen: (t: HotspotType) => void
 }) {
   const [activeId, setActiveId] = useState<string | null>(null)
+  const [treadmillOn, setTreadmillOn] = useState(false)
 
   return (
     <>
@@ -527,8 +824,11 @@ function Experience({
           <Hotspot key={h.id} data={h} active={activeId === h.id} onOpen={onOpen} />
         ))}
 
+        <TreadmillFx on={treadmillOn} />
+
         <Player
           onOpen={onOpen}
+          onTreadmill={setTreadmillOn}
           onActive={(h) => {
             setActiveId(h ? h.id : null)
             onNear(h)
