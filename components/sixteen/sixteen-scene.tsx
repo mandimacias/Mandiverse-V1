@@ -149,9 +149,12 @@ const AFFIRMATIONS = [
 ]
 
 // The computer desk on the front wall is the one beside the window; the zone sits in front of it.
-const HOMEWORK_DESK = { x: 0.9, z: 4.1 }
-const HOMEWORK_RANGE = 1.6
-const HOMEWORK_THOUGHT = "Ughhh, I SO don't wanna do homework rn..."
+// The craft table sits in the corner by the poster wall; a chair footprint fronts it, so its reach is wider.
+const DESK_THOUGHTS = [
+  { id: 'homework', x: 0.9, z: 4.1, range: 1.6, text: "Ughhh, I SO don't wanna do homework rn..." },
+  { id: 'craft', x: 6.3, z: 4.6, range: 2.5, text: 'My craft table is my happy place!' },
+] as const
+type DeskThoughtId = (typeof DESK_THOUGHTS)[number]['id']
 const TREADMILL_THOUGHT_TIME = 4
 const TREADMILL_THOUGHTS = [
   "Future pop stars need stamina, I guess.",
@@ -362,11 +365,11 @@ function Player({
   const mirrorRequest = useRef(false)
   const mirrorEndRequest = useRef(false)
   const affirmationIndex = useRef(-1)
-  const [homeworkThought, setHomeworkThought] = useState(false)
+  const [deskThought, setDeskThought] = useState<DeskThoughtId | null>(null)
   const [treadmillThought, setTreadmillThought] = useState<number | null>(null)
   const treadmillThoughtIndex = useRef(-1)
   const nextTreadmillThoughtAt = useRef(0)
-  const atDesk = useRef(false)
+  const atDesk = useRef<DeskThoughtId | null>(null)
   const nextAffirmationAt = useRef(0)
   const jumpRequest = useRef(false)
   const vy = useRef(0)
@@ -707,11 +710,12 @@ function Player({
       closestDist = mirrorDist
       closest = MIRROR_PROMPT
     }
-    const deskDist = Math.hypot(g.position.x - HOMEWORK_DESK.x, g.position.z - HOMEWORK_DESK.z)
-    const nowAtDesk = deskDist < HOMEWORK_RANGE && !seatRef.current
+    const nowAtDesk = seatRef.current
+      ? null
+      : (DESK_THOUGHTS.find((d) => Math.hypot(g.position.x - d.x, g.position.z - d.z) < d.range)?.id ?? null)
     if (nowAtDesk !== atDesk.current) {
       atDesk.current = nowAtDesk
-      setHomeworkThought(nowAtDesk)
+      setDeskThought(nowAtDesk)
     }
     near.current = closest
     nearDist.current = closestDist
@@ -743,8 +747,12 @@ function Player({
           variant="plain"
         />
       )}
-      {homeworkThought && !hugFeeling && affirmation === null && treadmillThought === null && (
-        <ThoughtBubble key="homework" text={HOMEWORK_THOUGHT} variant="plain" />
+      {deskThought && !hugFeeling && affirmation === null && treadmillThought === null && (
+        <ThoughtBubble
+          key={deskThought}
+          text={DESK_THOUGHTS.find((d) => d.id === deskThought)!.text}
+          variant="plain"
+        />
       )}
     </group>
   )
