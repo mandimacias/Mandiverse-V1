@@ -148,6 +148,19 @@ const AFFIRMATIONS = [
   "I am becoming everything my younger self dreamed I could be.",
 ]
 
+// The computer desk on the front wall is the one beside the window; the zone sits in front of it.
+const HOMEWORK_DESK = { x: 0.9, z: 4.1 }
+const HOMEWORK_RANGE = 1.6
+const HOMEWORK_THOUGHT = "Ughhh, I SO don't wanna do homework rn..."
+const TREADMILL_THOUGHT_TIME = 4
+const TREADMILL_THOUGHTS = [
+  "Future pop stars need stamina, I guess.",
+  "Okayyy, training for my world tour!!",
+  "Ughhh, is it over yet?!",
+  "The things I do for the Pointe Program\u2026",
+  "Wait\u2026 it's only been TWO minutes?!",
+]
+
 export type HotspotType = "diary" | "playlist" | "quiz" | "game"
 
 type HotspotData = {
@@ -349,6 +362,11 @@ function Player({
   const mirrorRequest = useRef(false)
   const mirrorEndRequest = useRef(false)
   const affirmationIndex = useRef(-1)
+  const [homeworkThought, setHomeworkThought] = useState(false)
+  const [treadmillThought, setTreadmillThought] = useState<number | null>(null)
+  const treadmillThoughtIndex = useRef(-1)
+  const nextTreadmillThoughtAt = useRef(0)
+  const atDesk = useRef(false)
   const nextAffirmationAt = useRef(0)
   const jumpRequest = useRef(false)
   const vy = useRef(0)
@@ -605,6 +623,13 @@ function Player({
       if (standingOnTreadmill !== onTreadmillRef.current) {
         onTreadmillRef.current = standingOnTreadmill
         onTreadmill(standingOnTreadmill)
+        if (standingOnTreadmill) nextTreadmillThoughtAt.current = 0
+        else setTreadmillThought(null)
+      }
+      if (standingOnTreadmill && now >= nextTreadmillThoughtAt.current) {
+        treadmillThoughtIndex.current = (treadmillThoughtIndex.current + 1) % TREADMILL_THOUGHTS.length
+        nextTreadmillThoughtAt.current = now + TREADMILL_THOUGHT_TIME
+        setTreadmillThought(treadmillThoughtIndex.current)
       }
       // Standing still on a running treadmill: line up with the belt and keep walking.
       const treadWalk = standingOnTreadmill && !forward && !turn
@@ -682,6 +707,12 @@ function Player({
       closestDist = mirrorDist
       closest = MIRROR_PROMPT
     }
+    const deskDist = Math.hypot(g.position.x - HOMEWORK_DESK.x, g.position.z - HOMEWORK_DESK.z)
+    const nowAtDesk = deskDist < HOMEWORK_RANGE && !seatRef.current
+    if (nowAtDesk !== atDesk.current) {
+      atDesk.current = nowAtDesk
+      setHomeworkThought(nowAtDesk)
+    }
     near.current = closest
     nearDist.current = closestDist
     const id = closest ? closest.id : null
@@ -705,6 +736,16 @@ function Player({
       {affirmation !== null && (
         <ThoughtBubble key={`affirmation-${affirmation}`} text={AFFIRMATIONS[affirmation]} variant="star" />
       )}
+      {treadmillThought !== null && !hugFeeling && affirmation === null && (
+        <ThoughtBubble
+          key={`treadmill-${treadmillThought}`}
+          text={TREADMILL_THOUGHTS[treadmillThought]}
+          variant="plain"
+        />
+      )}
+      {homeworkThought && !hugFeeling && affirmation === null && treadmillThought === null && (
+        <ThoughtBubble key="homework" text={HOMEWORK_THOUGHT} variant="plain" />
+      )}
     </group>
   )
 }
@@ -725,8 +766,9 @@ function AirborneSync({
   return null
 }
 
-function ThoughtBubble({ text, variant = "heart" }: { text: string; variant?: "heart" | "star" }) {
+function ThoughtBubble({ text, variant = "heart" }: { text: string; variant?: "heart" | "star" | "plain" }) {
   const star = variant === "star"
+  const wide = variant !== "heart"
   return (
     <Html position={[0, 2.25, 0]} center distanceFactor={9} zIndexRange={[20, 0]}>
       <style>{`
@@ -759,14 +801,14 @@ function ThoughtBubble({ text, variant = "heart" }: { text: string; variant?: "h
             display: "flex",
             alignItems: "center",
             gap: 8,
-            whiteSpace: star ? "normal" : "nowrap",
-            width: star ? 260 : undefined,
-            padding: star ? "12px 16px" : "10px 16px",
-            borderRadius: star ? 22 : 999,
+            whiteSpace: wide ? "normal" : "nowrap",
+            width: wide ? 240 : undefined,
+            padding: wide ? "12px 16px" : "10px 16px",
+            borderRadius: wide ? 22 : 999,
             background: "#FFFFFF",
             color: "#3A2734",
-            fontSize: star ? 13 : 14,
-            lineHeight: star ? 1.4 : undefined,
+            fontSize: wide ? 13 : 14,
+            lineHeight: wide ? 1.4 : undefined,
             fontWeight: 700,
             boxShadow: `0 6px 18px rgba(58,39,52,0.18), 0 0 0 2px ${PINK}`,
             animation: "sixteen-thought-float 2.4s ease-in-out .45s infinite",
@@ -776,9 +818,9 @@ function ThoughtBubble({ text, variant = "heart" }: { text: string; variant?: "h
             <span aria-hidden style={{ color: PINK, fontSize: 20, lineHeight: 1, alignSelf: "flex-start" }}>
               {"\u2729"}
             </span>
-          ) : (
+          ) : variant === "heart" ? (
             <Heart size={16} fill={PINK} color={PINK} aria-hidden />
-          )}
+          ) : null}
           <span>{text}</span>
         </div>
         <span
