@@ -4,6 +4,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber"
 import { Html, useGLTF, useProgress } from "@react-three/drei"
 import { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import * as THREE from "three"
+import { Reflector } from "three/examples/jsm/objects/Reflector.js"
 import { Heart } from "lucide-react"
 import { worldMove } from "@/lib/world-controls"
 import { WorldAvatar } from "@/components/world-avatar"
@@ -133,6 +134,20 @@ const HUG_FEELINGS = ["So soft...", "Feeling loved", "Best hug ever", "Instant c
 
 const TREADMILL = { x: 6.23, z: -1.3, heading: Math.PI }
 
+// The standing mirror leans against the back wall; the glass is a live reflector laid over the model's mirror.
+const MIRROR = { x: -0.42, z: -4.84, glassY: 0.95, w: 0.5, h: 1.3, tilt: -0.12 }
+const MIRROR_SPOT = { x: -0.42, z: -3.7, heading: Math.PI }
+const MIRROR_RANGE = 1.3
+const AFFIRMATION_TIME = 4
+const AFFIRMATIONS = [
+  "I am a star, even when no one is watching.",
+  "My dreams are never too big, and I am never too small.",
+  "I don't have to be perfect to be deserving of the spotlight.",
+  "Someone else's sparkle doesn't dim my own.",
+  "I carry a little magic everywhere I go.",
+  "I am becoming everything my younger self dreamed I could be.",
+]
+
 export type HotspotType = "diary" | "playlist" | "quiz" | "game"
 
 type HotspotData = {
@@ -165,6 +180,14 @@ const BUNNY_PROMPT: HotspotData = {
   target: { size: [0, 0, 0], y: 0 },
 }
 const BUNNY_RANGE = 1.3
+
+const MIRROR_PROMPT: HotspotData = {
+  id: "mirror",
+  label: "Look in Mirror",
+  type: "game",
+  pos: [MIRROR_SPOT.x, 0, MIRROR_SPOT.z],
+  target: { size: [0, 0, 0], y: 0 },
+}
 
 /* ---------- Room model ---------- */
 function RoomModel() {
@@ -321,6 +344,12 @@ function Player({
   const hugUntil = useRef(0)
   const hugRequest = useRef(false)
   const hugEndRequest = useRef(false)
+  const [affirmation, setAffirmation] = useState<number | null>(null)
+  const mirrorOn = useRef(false)
+  const mirrorRequest = useRef(false)
+  const mirrorEndRequest = useRef(false)
+  const affirmationIndex = useRef(-1)
+  const nextAffirmationAt = useRef(0)
   const jumpRequest = useRef(false)
   const vy = useRef(0)
   const inAir = useRef(false)
@@ -405,6 +434,10 @@ function Player({
         if (k === "e" || MOVE_KEYS.has(k)) hugEndRequest.current = true
         return
       }
+      if (mirrorOn.current) {
+        if (k === "e" || MOVE_KEYS.has(k)) mirrorEndRequest.current = true
+        return
+      }
       if (k === " ") {
         jumpRequest.current = true
         return
@@ -414,6 +447,7 @@ function Player({
       const seatTarget = touchingSeat.current
       if (seatTarget && (!near.current || seatDist.current < nearDist.current)) sitRequest.current = seatTarget
       else if (near.current?.id === BUNNY_PROMPT.id) hugRequest.current = true
+      else if (near.current?.id === MIRROR_PROMPT.id) mirrorRequest.current = true
       else if (near.current) onOpen(near.current.type)
     }
     const up = (e: KeyboardEvent) => {
@@ -483,7 +517,39 @@ function Player({
         g.position.y += (0 - g.position.y) * settle
         targetFacing = BUNNY_SPOT.heading
       }
+    } else if (mirrorOn.current) {
+      const stickPushed = Math.abs(worldMove.y) > 0.5
+      if (mirrorEndRequest.current || stickPushed || forward) {
+        mirrorEndRequest.current = false
+        mirrorOn.current = false
+        setAffirmation(null)
+      } else {
+        const settle = Math.min(1, dt * 8)
+        g.position.x += (MIRROR_SPOT.x - g.position.x) * settle
+        g.position.z += (MIRROR_SPOT.z - g.position.z) * settle
+        g.position.y += (0 - g.position.y) * settle
+        targetFacing = MIRROR_SPOT.heading
+        // Swing the camera behind her so the reflection is in view, unless the player is turning it.
+        if (!turn) {
+          const behind = Math.round(orbit.yaw / (Math.PI * 2)) * Math.PI * 2
+          orbit.yaw += (behind - orbit.yaw) * Math.min(1, dt * 2.5)
+          orbit.pitch += (0.32 - orbit.pitch) * Math.min(1, dt * 2.5)
+        }
+        if (now >= nextAffirmationAt.current) {
+          affirmationIndex.current = (affirmationIndex.current + 1) % AFFIRMATIONS.length
+          nextAffirmationAt.current = now + AFFIRMATION_TIME
+          setAffirmation(affirmationIndex.current)
+        }
+      }
     } else {
+      if (mirrorRequest.current) {
+        mirrorRequest.current = false
+        if (!inAir.current) {
+          mirrorOn.current = true
+          mirrorEndRequest.current = false
+          nextAffirmationAt.current = 0
+        }
+      }
       if (hugRequest.current) {
         hugRequest.current = false
         if (!inAir.current) {
@@ -611,6 +677,11 @@ function Player({
       closestDist = bunnyDist
       closest = BUNNY_PROMPT
     }
+    const mirrorDist = Math.hypot(g.position.x - MIRROR_SPOT.x, g.position.z - MIRROR_SPOT.z)
+    if (mirrorDist < MIRROR_RANGE && mirrorDist < closestDist && !mirrorOn.current && !seatRef.current) {
+      closestDist = mirrorDist
+      closest = MIRROR_PROMPT
+    }
     near.current = closest
     nearDist.current = closestDist
     const id = closest ? closest.id : null
@@ -631,6 +702,9 @@ function Player({
       />
       <AirborneSync inAir={inAir} airborne={airborne} setAirborne={setAirborne} />
       {hugFeeling && <ThoughtBubble key={hugFeeling + hugUntil.current} text={hugFeeling} />}
+      {affirmation !== null && (
+        <ThoughtBubble key={`affirmation-${affirmation}`} text={AFFIRMATIONS[affirmation]} variant="star" />
+      )}
     </group>
   )
 }
@@ -651,7 +725,8 @@ function AirborneSync({
   return null
 }
 
-function ThoughtBubble({ text }: { text: string }) {
+function ThoughtBubble({ text, variant = "heart" }: { text: string; variant?: "heart" | "star" }) {
+  const star = variant === "star"
   return (
     <Html position={[0, 2.25, 0]} center distanceFactor={9} zIndexRange={[20, 0]}>
       <style>{`
@@ -684,19 +759,27 @@ function ThoughtBubble({ text }: { text: string }) {
             display: "flex",
             alignItems: "center",
             gap: 8,
-            whiteSpace: "nowrap",
-            padding: "10px 16px",
-            borderRadius: 999,
+            whiteSpace: star ? "normal" : "nowrap",
+            width: star ? 260 : undefined,
+            padding: star ? "12px 16px" : "10px 16px",
+            borderRadius: star ? 22 : 999,
             background: "#FFFFFF",
             color: "#3A2734",
-            fontSize: 14,
+            fontSize: star ? 13 : 14,
+            lineHeight: star ? 1.4 : undefined,
             fontWeight: 700,
             boxShadow: `0 6px 18px rgba(58,39,52,0.18), 0 0 0 2px ${PINK}`,
             animation: "sixteen-thought-float 2.4s ease-in-out .45s infinite",
           }}
         >
-          <Heart size={16} fill={PINK} color={PINK} aria-hidden />
-          {text}
+          {star ? (
+            <span aria-hidden style={{ color: PINK, fontSize: 20, lineHeight: 1, alignSelf: "flex-start" }}>
+              {"\u2729"}
+            </span>
+          ) : (
+            <Heart size={16} fill={PINK} color={PINK} aria-hidden />
+          )}
+          <span>{text}</span>
         </div>
         <span
           aria-hidden
@@ -727,6 +810,23 @@ function ThoughtBubble({ text }: { text: string }) {
       </div>
     </Html>
   )
+}
+
+/* ---------- Mirror: live reflection over the standing mirror's glass ---------- */
+function MirrorGlass() {
+  const { gl } = useThree()
+  const glass = useMemo(() => {
+    const ratio = Math.min(gl.getPixelRatio(), 2)
+    const width = Math.round(320 * ratio)
+    return new Reflector(new THREE.PlaneGeometry(MIRROR.w, MIRROR.h), {
+      textureWidth: width,
+      textureHeight: Math.round((width * MIRROR.h) / MIRROR.w),
+      color: 0xf2e9ee,
+      clipBias: 0.003,
+    })
+  }, [gl])
+  useEffect(() => () => glass.dispose(), [glass])
+  return <primitive object={glass} position={[MIRROR.x, MIRROR.glassY, MIRROR.z]} rotation={[MIRROR.tilt, 0, 0]} />
 }
 
 /* ---------- Treadmill: moving belt + lit console while she's on it ---------- */
@@ -825,6 +925,7 @@ function Experience({
         ))}
 
         <TreadmillFx on={treadmillOn} />
+        <MirrorGlass />
 
         <Player
           onOpen={onOpen}
