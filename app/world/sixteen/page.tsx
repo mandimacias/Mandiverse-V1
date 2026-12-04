@@ -78,7 +78,8 @@ export default function SixteenWorldPage() {
             <>
               <b style={{ color: "#E656B0" }}>W/S</b> to walk · <b style={{ color: "#E656B0" }}>A/D</b> to turn ·{" "}
               <b style={{ color: "#E656B0" }}>Drag</b> to look ·{" "}
-              <b style={{ color: "#E656B0" }}>Scroll</b> to zoom · <b style={{ color: "#E656B0" }}>E</b> to interact
+              <b style={{ color: "#E656B0" }}>Scroll</b> to zoom · <b style={{ color: "#E656B0" }}>E</b> to interact ·{" "}
+              Walk into a <b style={{ color: "#E656B0" }}>bean bag</b> to sit
             </>
           )}
         </div>

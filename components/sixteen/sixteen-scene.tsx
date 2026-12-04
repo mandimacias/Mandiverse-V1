@@ -76,6 +76,29 @@ function blocked(x: number, z: number) {
   return false
 }
 
+// Bean bags the avatar can sit on, from the model's mesh bounds. Seated, she faces the table.
+type Seat = { box: Footprint; x: number; z: number; lift: number; heading: number }
+const TABLE_CENTER = { x: -0.28, z: -1.24 }
+function seat(box: Footprint, lift: number): Seat {
+  const x = (box.minX + box.maxX) / 2
+  const z = (box.minZ + box.maxZ) / 2
+  return { box, x, z, lift, heading: Math.atan2(TABLE_CENTER.x - x, TABLE_CENTER.z - z) }
+}
+const SEATS: Seat[] = [
+  seat({ minX: 0.7, maxX: 3.03, minZ: -1.73, maxZ: 0.68 }, 0.25),
+  seat({ minX: -2.73, maxX: -1.36, minZ: -2.65, maxZ: -1.19 }, 0.3),
+]
+const SIT_PUSH_TIME = 0.3
+const MOVE_KEYS = new Set(["w", "s", "arrowup", "arrowdown"])
+
+function seatNear(x: number, z: number, margin: number) {
+  return (
+    SEATS.find(
+      (s) => x > s.box.minX - margin && x < s.box.maxX + margin && z > s.box.minZ - margin && z < s.box.maxZ + margin,
+    ) ?? null
+  )
+}
+
 const downRay = new THREE.Raycaster()
 const rayOrigin = new THREE.Vector3()
 const DOWN = new THREE.Vector3(0, -1, 0)
@@ -268,6 +291,16 @@ function Player({
   const cutNormal = useMemo(() => new THREE.Vector3(), [])
   const cutPoint = useMemo(() => new THREE.Vector3(), [])
   const smooth = useRef({ yaw: orbit.yaw, pitch: orbit.pitch, dist: orbit.dist })
+  const [seated, setSeated] = useState(false)
+  const seatRef = useRef<Seat | null>(null)
+  const touchingSeat = useRef<Seat | null>(null)
+  const sitRequest = useRef<Seat | null>(null)
+  const standRequest = useRef(false)
+  const stickReleased = useRef(false)
+  const pushTime = useRef(0)
+  const seatDist = useRef(Infinity)
+  const nearDist = useRef(Infinity)
+  const standPos = useMemo(() => new THREE.Vector3(), [])
 
   useEffect(() => {
     const el = gl.domElement
@@ -316,7 +349,16 @@ function Player({
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase()
       keys.current[k] = true
-      if (k === "e" && near.current) onOpen(near.current.type)
+      if (e.repeat) return
+      if (seatRef.current) {
+        if (k === "e" || MOVE_KEYS.has(k)) standRequest.current = true
+        return
+      }
+      if (k !== "e") return
+      // The Diary hotspot sits between the table and a bean bag, so E goes to whichever is closer.
+      const seatTarget = touchingSeat.current
+      if (seatTarget && (!near.current || seatDist.current < nearDist.current)) sitRequest.current = seatTarget
+      else if (near.current) onOpen(near.current.type)
     }
     const up = (e: KeyboardEvent) => {
       keys.current[e.key.toLowerCase()] = false
@@ -353,17 +395,62 @@ function Player({
 
     const fx = -Math.sin(orbit.yaw)
     const fz = -Math.cos(orbit.yaw)
-    if (forward) {
-      // Resolve each axis separately so the avatar slides along furniture edges.
-      const canStand = (x: number, z: number) => !blocked(x, z) && surfaceHeight(x, z) <= MAX_STEP_HEIGHT
-      const nx = THREE.MathUtils.clamp(g.position.x + fx * forward * SPEED * dt, -BOUND_X, BOUND_X)
-      if (canStand(nx, g.position.z)) g.position.x = nx
-      const nz = THREE.MathUtils.clamp(g.position.z + fz * forward * SPEED * dt, BOUND_Z_MIN, BOUND_Z_MAX)
-      if (canStand(g.position.x, nz)) g.position.z = nz
+    let targetFacing = Math.atan2(fx, fz)
+    const current = seatRef.current
+    if (current) {
+      // Joystick has to return to center before pushing it again stands her up.
+      if (Math.abs(worldMove.x) + Math.abs(worldMove.y) < 0.1) stickReleased.current = true
+      if (standRequest.current || (stickReleased.current && Math.abs(worldMove.y) > 0.5)) {
+        standRequest.current = false
+        seatRef.current = null
+        setSeated(false)
+        g.position.x = standPos.x
+        g.position.z = standPos.z
+      } else {
+        const settle = Math.min(1, dt * 8)
+        g.position.x += (current.x - g.position.x) * settle
+        g.position.z += (current.z - g.position.z) * settle
+        g.position.y += (current.lift - g.position.y) * settle
+        targetFacing = current.heading
+      }
+    } else {
+      if (forward) {
+        // Resolve each axis separately so the avatar slides along furniture edges.
+        const canStand = (x: number, z: number) => !blocked(x, z) && surfaceHeight(x, z) <= MAX_STEP_HEIGHT
+        const nx = THREE.MathUtils.clamp(g.position.x + fx * forward * SPEED * dt, -BOUND_X, BOUND_X)
+        if (canStand(nx, g.position.z)) g.position.x = nx
+        const nz = THREE.MathUtils.clamp(g.position.z + fz * forward * SPEED * dt, BOUND_Z_MIN, BOUND_Z_MAX)
+        if (canStand(g.position.x, nz)) g.position.z = nz
+        // Walking into a bean bag for a moment sits her down on it.
+        const ahead =
+          forward > 0 ? seatNear(g.position.x + fx * 0.2, g.position.z + fz * 0.2, AVATAR_RADIUS + 0.02) : null
+        pushTime.current = ahead ? pushTime.current + dt : 0
+        if (ahead && pushTime.current > SIT_PUSH_TIME) sitRequest.current = ahead
+      } else {
+        pushTime.current = 0
+      }
+      g.position.y += (surfaceHeight(g.position.x, g.position.z) - g.position.y) * Math.min(1, dt * 14)
+      const touching = seatNear(g.position.x, g.position.z, AVATAR_RADIUS + 0.35)
+      touchingSeat.current = touching
+      seatDist.current = touching
+        ? Math.hypot(
+            Math.max(touching.box.minX - g.position.x, 0, g.position.x - touching.box.maxX),
+            Math.max(touching.box.minZ - g.position.z, 0, g.position.z - touching.box.maxZ),
+          )
+        : Infinity
+      const request = sitRequest.current
+      if (request) {
+        sitRequest.current = null
+        pushTime.current = 0
+        standPos.copy(g.position)
+        seatRef.current = request
+        stickReleased.current = false
+        standRequest.current = false
+        setSeated(true)
+      }
     }
-    g.position.y += (surfaceHeight(g.position.x, g.position.z) - g.position.y) * Math.min(1, dt * 14)
-    const heading = Math.atan2(fx, fz)
-    facing.current += (((heading - facing.current + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 10)
+    facing.current +=
+      (((targetFacing - facing.current + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 10)
     g.rotation.y = facing.current
 
     const s = smooth.current
@@ -400,6 +487,7 @@ function Player({
       }
     }
     near.current = closest
+    nearDist.current = closestDist
     const id = closest ? closest.id : null
     if (id !== lastActive.current) {
       lastActive.current = id
@@ -409,7 +497,7 @@ function Player({
 
   return (
     <group ref={ref} position={[0, 0, 2.6]}>
-      <WorldAvatar height={1.75} />
+      <WorldAvatar height={1.75} sitting={seated} />
     </group>
   )
 }
