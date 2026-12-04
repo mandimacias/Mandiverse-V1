@@ -134,9 +134,10 @@ const HUG_FEELINGS = ["So soft...", "Feeling loved", "Best hug ever", "Instant c
 
 const TREADMILL = { x: 6.23, z: -1.3, heading: Math.PI }
 
-// The standing mirror leans against the back wall; the glass is a live reflector laid over the model's mirror.
-const MIRROR = { x: -0.42, z: -4.84, glassY: 0.95, w: 0.5, h: 1.3, tilt: -0.12 }
-const MIRROR_SPOT = { x: -0.42, z: -3.7, heading: Math.PI }
+// The round vanity mirror hangs on the back wall; the glass is a live reflector laid over the model's mirror.
+const MIRROR = { x: -2.25, z: -5.22, glassY: 1.7, radius: 0.55 }
+// Just past the barstool, facing the wall.
+const MIRROR_SPOT = { x: -2.25, z: -3.7, heading: Math.PI }
 const MIRROR_RANGE = 1.3
 const AFFIRMATION_TIME = 4
 const AFFIRMATIONS = [
@@ -862,21 +863,20 @@ function ThoughtBubble({ text, variant = "heart" }: { text: string; variant?: "h
   )
 }
 
-/* ---------- Mirror: live reflection over the standing mirror's glass ---------- */
+/* ---------- Mirror: live reflection over the round vanity mirror ---------- */
 function MirrorGlass() {
   const { gl } = useThree()
   const glass = useMemo(() => {
-    const ratio = Math.min(gl.getPixelRatio(), 2)
-    const width = Math.round(320 * ratio)
-    return new Reflector(new THREE.PlaneGeometry(MIRROR.w, MIRROR.h), {
-      textureWidth: width,
-      textureHeight: Math.round((width * MIRROR.h) / MIRROR.w),
+    const size = Math.round(384 * Math.min(gl.getPixelRatio(), 2))
+    return new Reflector(new THREE.CircleGeometry(MIRROR.radius, 64), {
+      textureWidth: size,
+      textureHeight: size,
       color: 0xf2e9ee,
       clipBias: 0.003,
     })
   }, [gl])
   useEffect(() => () => glass.dispose(), [glass])
-  return <primitive object={glass} position={[MIRROR.x, MIRROR.glassY, MIRROR.z]} rotation={[MIRROR.tilt, 0, 0]} />
+  return <primitive object={glass} position={[MIRROR.x, MIRROR.glassY, MIRROR.z]} />
 }
 
 /* ---------- Treadmill: moving belt + lit console while she's on it ---------- */
