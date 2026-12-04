@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { X } from "lucide-react"
 import type { HotspotType } from "./sixteen-scene"
 import { PLAYLIST_EVENT } from "./world-music"
+import { PointeQuiz } from "./pointe-quiz"
 
 const PINK = "#FF8FD4"
 const PINK_D = "#E656B0"
@@ -306,74 +307,6 @@ function Playlist({ onClose }: { onClose: () => void }) {
   )
 }
 
-/* ---------- Quiz ---------- */
-const QUIZ = [
-  {
-    q: "Friday night, no plans yet. You:",
-    opts: ["Blast music and dance around your room", "Call your best friend immediately", "Journal about your feelings first"],
-  },
-  {
-    q: "Your dream stage moment:",
-    opts: ["Sold-out arena, pure chaos", "Cozy acoustic set, just you and a guitar", "Dancing under string lights with friends"],
-  },
-]
-
-function Quiz({ onClose }: { onClose: () => void }) {
-  const [idx, setIdx] = useState(0)
-  const [picked, setPicked] = useState<string | null>(null)
-
-  const choose = (o: string) => {
-    setPicked(o)
-    setTimeout(() => {
-      setPicked(null)
-      setIdx((i) => i + 1)
-    }, 350)
-  }
-
-  return (
-    <Shell eyebrow="Wall Poster" title="Which Icon Is Your Vibe?" onClose={onClose}>
-      {idx >= QUIZ.length ? (
-        <>
-          <p className="mb-4 text-sm leading-relaxed" style={{ color: TEXT_2 }}>
-            You&apos;re STARLIGHT energy — big dreams, bigger heart, always chasing the magic.
-          </p>
-          <button
-            onClick={() => setIdx(0)}
-            className="rounded-full px-6 py-3 text-[13px] font-bold"
-            style={{ background: PINK, color: TEXT_1 }}
-          >
-            Retake Quiz
-          </button>
-        </>
-      ) : (
-        <>
-          <p className="mb-4 text-sm" style={{ color: TEXT_2 }}>
-            {QUIZ[idx].q}
-          </p>
-          {QUIZ[idx].opts.map((o) => {
-            const isPicked = picked === o
-            return (
-              <button
-                key={o}
-                onClick={() => choose(o)}
-                className="mb-2.5 block w-full rounded-xl px-4 py-[13px] text-left text-sm transition-colors"
-                style={{
-                  border: `1px solid ${isPicked ? PINK : "rgba(58,39,52,0.15)"}`,
-                  background: isPicked ? PINK : "rgba(255,143,212,0.06)",
-                  color: TEXT_1,
-                  fontWeight: isPicked ? 600 : 400,
-                }}
-              >
-                {o}
-              </button>
-            )
-          })}
-        </>
-      )}
-    </Shell>
-  )
-}
-
 /* ---------- Teddy bear memory game ---------- */
 const MEM_ICONS = ["⭐", "💕", "🧸", "🎀", "☁️", "✨"]
 
@@ -470,7 +403,7 @@ export function SixteenModals({ active, onClose }: { active: HotspotType | null;
   if (!active) return null
   if (active === "diary") return <Diary onClose={onClose} />
   if (active === "playlist") return <Playlist onClose={onClose} />
-  if (active === "quiz") return <Quiz onClose={onClose} />
+  if (active === "quiz") return <PointeQuiz onClose={onClose} />
   if (active === "game") return <MemoryGame onClose={onClose} />
   return null
 }

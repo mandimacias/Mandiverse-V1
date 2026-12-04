@@ -56,7 +56,7 @@ const HOTSPOTS: HotspotData[] = [
     pos: [4.0, 0, -1.4],
     target: { size: [1.6, 0.6, 2.4], y: 0.3 },
   },
-  { id: "photos", label: "Photo Wall", type: "quiz", pos: [6.1, 0, 1.0], target: { size: [0.6, 2.4, 2.8], y: 2.3 } },
+  { id: "photos", label: "Pointe Program Quiz", type: "quiz", pos: [6.1, 0, 1.0], target: { size: [0.6, 2.4, 2.8], y: 2.3 } },
 ]
 
 /* ---------- Room model ---------- */
