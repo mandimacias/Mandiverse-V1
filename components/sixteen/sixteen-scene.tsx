@@ -36,6 +36,57 @@ const BOUND_X = 6.4
 const BOUND_Z_MIN = -4.9
 const BOUND_Z_MAX = 4.9
 
+// Furniture footprints (room space, XZ) the avatar has to walk around, and the
+// surfaces it may climb onto. Filled in once the room model has loaded.
+type Footprint = { minX: number; maxX: number; minZ: number; maxZ: number }
+const obstacles: Footprint[] = []
+const walkables: THREE.Object3D[] = []
+const AVATAR_RADIUS = 0.32
+const WALKABLE_NAMES = /^(Bed|Treadmill)/i
+// Flat floor coverings and loose floor clutter the avatar can step over.
+const PASSABLE_NAMES = /^(Floor|body|Carpet|Yoga_mat|Eraser|Marker|Notebook|Paper|Book_Open)/i
+const MAX_STEP_HEIGHT = 1.3
+
+const footprint = (x: number, z: number, hw: number, hd: number): Footprint => ({
+  minX: x - hw,
+  maxX: x + hw,
+  minZ: z - hd,
+  maxZ: z + hd,
+})
+// Furniture that lives inside merged meshes, placed from the model's node positions.
+const MANUAL_OBSTACLES: Footprint[] = [
+  footprint(2.62, 4.53, 0.45, 0.45), // blue chair
+  footprint(-2.25, -5.0, 0.65, 0.4), // vanity
+  footprint(-2.27, -4.47, 0.3, 0.3), // barstool
+  footprint(-1.21, 4.92, 0.4, 0.3), // lanterns
+  footprint(3.87, -5.0, 0.7, 0.4), // cabinet
+]
+
+function blocked(x: number, z: number) {
+  for (const o of obstacles) {
+    if (
+      x > o.minX - AVATAR_RADIUS &&
+      x < o.maxX + AVATAR_RADIUS &&
+      z > o.minZ - AVATAR_RADIUS &&
+      z < o.maxZ + AVATAR_RADIUS
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+const downRay = new THREE.Raycaster()
+const rayOrigin = new THREE.Vector3()
+const DOWN = new THREE.Vector3(0, -1, 0)
+function surfaceHeight(x: number, z: number) {
+  if (!walkables.length) return 0
+  rayOrigin.set(x, 4, z)
+  downRay.set(rayOrigin, DOWN)
+  const hit = downRay.intersectObjects(walkables, true)[0]
+  return hit ? hit.point.y : 0
+}
+
 export type HotspotType = "diary" | "playlist" | "quiz" | "game"
 
 type HotspotData = {
@@ -51,7 +102,7 @@ const HOTSPOTS: HotspotData[] = [
   { id: "teddy", label: "Game", type: "game", pos: [-6.0, 0, -1.8], target: { size: [1.2, 1.4, 1.2], y: 0.8 } },
   {
     id: "workout",
-    label: "Workout Playlist",
+    label: "Playlist",
     type: "playlist",
     pos: [4.0, 0, -1.4],
     target: { size: [1.6, 0.6, 2.4], y: 0.3 },
@@ -83,6 +134,29 @@ function RoomModel() {
       }
       m.material = Array.isArray(m.material) ? m.material.map(apply) : apply(m.material)
     })
+
+    scene.position.set(...MODEL_OFFSET)
+    scene.updateMatrixWorld(true)
+    obstacles.length = 0
+    walkables.length = 0
+    const world = new THREE.Box3()
+    scene.traverse((o) => {
+      const m = o as THREE.Mesh
+      if (!m.isMesh || PASSABLE_NAMES.test(o.name)) return
+      if (WALKABLE_NAMES.test(o.name)) {
+        walkables.push(m)
+        return
+      }
+      // Use this mesh's own geometry only; setFromObject would fold in unrelated child meshes.
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox()
+      world.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld)
+      // Skip wall-mounted pieces, things resting on other furniture, and flat clutter.
+      if (world.min.y > 0.35 || world.max.y - world.min.y < 0.2) return
+      // Some exported meshes merge pieces from across the room; their bounds are meaningless.
+      if (world.max.x - world.min.x > 3 || world.max.z - world.min.z > 3) return
+      obstacles.push({ minX: world.min.x, maxX: world.max.x, minZ: world.min.z, maxZ: world.max.z })
+    })
+    obstacles.push(...MANUAL_OBSTACLES)
   }, [scene])
   return <primitive object={scene} position={MODEL_OFFSET} />
 }
@@ -280,9 +354,14 @@ function Player({
     const fx = -Math.sin(orbit.yaw)
     const fz = -Math.cos(orbit.yaw)
     if (forward) {
-      g.position.x = THREE.MathUtils.clamp(g.position.x + fx * forward * SPEED * dt, -BOUND_X, BOUND_X)
-      g.position.z = THREE.MathUtils.clamp(g.position.z + fz * forward * SPEED * dt, BOUND_Z_MIN, BOUND_Z_MAX)
+      // Resolve each axis separately so the avatar slides along furniture edges.
+      const canStand = (x: number, z: number) => !blocked(x, z) && surfaceHeight(x, z) <= MAX_STEP_HEIGHT
+      const nx = THREE.MathUtils.clamp(g.position.x + fx * forward * SPEED * dt, -BOUND_X, BOUND_X)
+      if (canStand(nx, g.position.z)) g.position.x = nx
+      const nz = THREE.MathUtils.clamp(g.position.z + fz * forward * SPEED * dt, BOUND_Z_MIN, BOUND_Z_MAX)
+      if (canStand(g.position.x, nz)) g.position.z = nz
     }
+    g.position.y += (surfaceHeight(g.position.x, g.position.z) - g.position.y) * Math.min(1, dt * 14)
     const heading = Math.atan2(fx, fz)
     facing.current += (((heading - facing.current + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 10)
     g.rotation.y = facing.current
