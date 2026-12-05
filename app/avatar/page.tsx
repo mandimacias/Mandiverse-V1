@@ -27,14 +27,25 @@ import {
 import StudioCanvas from "@/components/StudioCanvas";
 import CustomizationPanel from "@/components/CustomizationPanel";
 import PersonaDrawer from "@/components/PersonaDrawer";
+import GuestSavePrompt from "@/components/GuestSavePrompt";
+import { authClient } from "@/lib/auth-client";
+import {
+  getMyAvatarCollection,
+  saveMyAvatarCollection,
+} from "@/app/actions/avatars";
 import {
   ArrowLeft,
   Camera,
   ChevronDown,
+  Cloud,
   Footprints,
   Sparkles,
   UserCheck,
 } from "lucide-react";
+
+const GUEST_PROMPT_SEEN_KEY = "mandiverse_guest_prompt_seen";
+const GUEST_PROMPT_DELAY_MS = 6000;
+const CLOUD_SAVE_DEBOUNCE_MS = 800;
 
 export default function HomePage() {
   const [personas, setPersonas] = useState<Persona[]>(DEFAULT_PERSONAS);
@@ -58,23 +69,90 @@ export default function HomePage() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  // Hydrate saved personas from localStorage
-  useEffect(() => {
-    const saved = loadSavedPersonas();
-    const savedActive = loadActivePersonaId();
-    const matched = saved.find((p) => p.id === savedActive) ?? saved[0];
-    setPersonas(saved);
-    setActiveId(matched.id);
-    setDraft(matched);
-    setHydrated(true);
+  const { data: session, isPending: sessionPending } = authClient.useSession();
+  const userId = session?.user?.id ?? null;
+  const isGuest = !sessionPending && !userId;
+
+  const [promptOpen, setPromptOpen] = useState(false);
+  const [promptReason, setPromptReason] = useState<string | null>(null);
+
+  const openGuestPrompt = useCallback((reason: string | null = null) => {
+    setPromptReason(reason);
+    setPromptOpen(true);
+    try {
+      window.sessionStorage.setItem(GUEST_PROMPT_SEEN_KEY, "1");
+    } catch {}
   }, []);
 
-  // Persist whenever personas or activeId change after hydration
+  // Guests get the four starter personas; members load their saved collection.
   useEffect(() => {
-    if (!hydrated) return;
+    if (sessionPending) return;
+    let cancelled = false;
+    const localActive = loadActivePersonaId();
+
+    const apply = (list: Persona[], preferredId: string | null) => {
+      const matched = list.find((p) => p.id === preferredId) ?? list[0];
+      setPersonas(list);
+      setActiveId(matched.id);
+      setDraft(matched);
+      setHydrated(true);
+    };
+
+    if (!userId) {
+      apply(DEFAULT_PERSONAS, localActive);
+      return;
+    }
+
+    // First sign-in seeds the account from whatever this browser already had,
+    // including a look the visitor built as a guest.
+    const local = loadSavedPersonas();
+    getMyAvatarCollection()
+      .then((res) => {
+        if (cancelled) return;
+        if (res.signedIn && res.personas.length > 0) {
+          apply(res.personas, res.activeId ?? localActive);
+        } else {
+          apply(local, localActive);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) apply(local, localActive);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionPending, userId]);
+
+  // Members: mirror locally for the world scene and save to their account.
+  useEffect(() => {
+    if (!hydrated || !userId) return;
     persistPersonas(personas);
     persistActivePersonaId(activeId);
-  }, [personas, activeId, hydrated]);
+    const timer = window.setTimeout(() => {
+      saveMyAvatarCollection({ personas, activeId })
+        .then((res) => {
+          if (!res.ok) showToast(res.error);
+        })
+        .catch(() => showToast("Couldn't save to your account. Retrying on next change."));
+    }, CLOUD_SAVE_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [personas, activeId, hydrated, userId, showToast]);
+
+  useEffect(() => {
+    if (!hydrated || !isGuest) return;
+    persistActivePersonaId(activeId);
+  }, [activeId, hydrated, isGuest]);
+
+  // Invite guests once per browser session.
+  useEffect(() => {
+    if (!hydrated || !isGuest) return;
+    try {
+      if (window.sessionStorage.getItem(GUEST_PROMPT_SEEN_KEY)) return;
+    } catch {}
+    const timer = window.setTimeout(() => openGuestPrompt(), GUEST_PROMPT_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [hydrated, isGuest, openGuestPrompt]);
 
   const savedActivePersona = useMemo(
     () => personas.find((p) => p.id === activeId) ?? personas[0],
@@ -133,6 +211,12 @@ export default function HomePage() {
   );
 
   const handleSaveCurrent = useCallback(() => {
+    if (isGuest) {
+      openGuestPrompt(
+        "Love this look? Create a free account to save it, plus every other version you build."
+      );
+      return;
+    }
     const cleaned: Persona = {
       ...draft,
       name: draft.name.trim() || "Untitled Persona",
@@ -148,9 +232,15 @@ export default function HomePage() {
     setDraft(cleaned);
     setActiveId(cleaned.id);
     showToast(`Saved "${cleaned.name}"`);
-  }, [draft, showToast]);
+  }, [draft, showToast, isGuest, openGuestPrompt]);
 
   const handleSaveAsNew = useCallback(() => {
+    if (isGuest) {
+      openGuestPrompt(
+        "Saving new versions is for members. Create a free account to keep as many avatars as you like."
+      );
+      return;
+    }
     const newId = `persona-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const baseName = draft.name.trim() || "Persona";
     const duplicateName = personas.some(
@@ -170,19 +260,31 @@ export default function HomePage() {
     setActiveId(created.id);
     setDraft(created);
     showToast(`Created new persona "${created.name}"`);
-  }, [draft, personas, showToast]);
+  }, [draft, personas, showToast, isGuest, openGuestPrompt]);
 
   const handleCreateNewBlank = useCallback(() => {
+    if (isGuest) {
+      openGuestPrompt(
+        "Build your own avatar from scratch with a free account, and every version you make stays saved."
+      );
+      return;
+    }
     if (!confirmDiscardChanges()) return;
     const fresh = createBlankPersona(personas.length);
     setPersonas((prev) => [fresh, ...prev]);
     setActiveId(fresh.id);
     setDraft(fresh);
     showToast(`Started new persona "${fresh.name}"`);
-  }, [confirmDiscardChanges, personas.length, showToast]);
+  }, [confirmDiscardChanges, personas.length, showToast, isGuest, openGuestPrompt]);
 
   const handleDeletePersona = useCallback(
     (id: string) => {
+      if (isGuest) {
+        openGuestPrompt(
+          "The four starter personas stay put for guests. Create an account to manage your own collection."
+        );
+        return;
+      }
       setPersonas((prev) => {
         if (prev.length <= 1) return prev;
         const next = prev.filter((p) => p.id !== id);
@@ -194,8 +296,22 @@ export default function HomePage() {
       });
       showToast("Persona removed");
     },
-    [activeId, showToast]
+    [activeId, showToast, isGuest, openGuestPrompt]
   );
+
+  // Carry a guest's tweaked look into their new account as its own persona.
+  const stashGuestDraft = useCallback(() => {
+    if (!isDirty) return;
+    const carried: Persona = {
+      ...draft,
+      id: `persona-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: draft.name.trim() || "My Avatar",
+      vibe: draft.vibe.trim() || "Custom Persona",
+      createdAt: Date.now(),
+    };
+    persistPersonas([carried, ...personas]);
+    persistActivePersonaId(carried.id);
+  }, [isDirty, draft, personas]);
 
   const handleRandomize = useCallback(() => {
     const pick = <T,>(arr: T[]): T =>
@@ -229,7 +345,7 @@ export default function HomePage() {
   }, []);
 
   const handleEnterWorld = useCallback(() => {
-    if (isDirty) {
+    if (isDirty && !isGuest) {
       handleSaveCurrent();
     }
     persistPersonas(
@@ -239,7 +355,7 @@ export default function HomePage() {
     );
     persistActivePersonaId(draft.id);
     router.push("/world/sixteen");
-  }, [isDirty, handleSaveCurrent, personas, draft, router]);
+  }, [isDirty, isGuest, handleSaveCurrent, personas, draft, router]);
 
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-[#EFEBF6]">
@@ -265,7 +381,18 @@ export default function HomePage() {
         </div>
 
         {/* Active Persona Indicator / Quick Switcher */}
-        <div className="pointer-events-auto relative">
+        <div className="pointer-events-auto relative flex items-center gap-2">
+          {isGuest && (
+            <button
+              type="button"
+              onClick={() => openGuestPrompt()}
+              className="flex items-center gap-1.5 rounded-full bg-zinc-950 px-3.5 py-2 text-xs font-bold text-lime-300 shadow-sm transition hover:bg-zinc-800"
+            >
+              <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Save my avatars</span>
+              <span className="sm:hidden">Save</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setWorldSwitcherOpen((v) => !v)}
@@ -416,6 +543,15 @@ export default function HomePage() {
         <div className="pointer-events-none fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-full bg-zinc-950/90 px-4 py-2 text-xs font-bold text-white shadow-xl backdrop-blur-xl">
           {toast}
         </div>
+      )}
+
+      {isGuest && (
+        <GuestSavePrompt
+          open={promptOpen}
+          reason={promptReason}
+          onClose={() => setPromptOpen(false)}
+          onBeforeNavigate={stashGuestDraft}
+        />
       )}
     </main>
   );
