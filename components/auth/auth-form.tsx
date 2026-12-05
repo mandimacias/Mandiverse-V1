@@ -7,12 +7,14 @@ import { ArrowLeft } from 'lucide-react'
 import { authClient } from '@/lib/auth-client'
 import { recordTermsAcceptance } from '@/app/actions/fan'
 import { MINIMUM_AGE } from '@/lib/legal'
+import { safeNextPath } from '@/lib/safe-next-path'
 
 const inputClass =
   'h-11 w-full rounded-xl border border-border bg-card px-4 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-sixteen focus-visible:ring-2 focus-visible:ring-ring'
 
-export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
+export function AuthForm({ mode, next }: { mode: 'sign-in' | 'sign-up'; next?: string | null }) {
   const router = useRouter()
+  const nextPath = safeNextPath(next)
   const isSignUp = mode === 'sign-up'
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -55,7 +57,7 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
       }
     }
 
-    router.push('/account')
+    router.push(nextPath ?? '/account')
     router.refresh()
   }
 
@@ -146,7 +148,7 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
         <p className="text-center text-sm text-muted-foreground">
           {isSignUp ? 'Already a member? ' : 'New here? '}
           <Link
-            href={isSignUp ? '/sign-in' : '/sign-up'}
+            href={`${isSignUp ? '/sign-in' : '/sign-up'}${nextPath ? `?next=${encodeURIComponent(nextPath)}` : ''}`}
             className="font-medium text-foreground underline-offset-4 hover:underline"
           >
             {isSignUp ? 'Sign in' : 'Create an account'}

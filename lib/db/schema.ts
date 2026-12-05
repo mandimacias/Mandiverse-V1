@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, boolean } from 'drizzle-orm/pg-core'
+import { pgTable, text, timestamp, boolean, jsonb } from 'drizzle-orm/pg-core'
 
 // Better Auth tables — camelCase columns match Better Auth defaults. Do not rename.
 
@@ -60,6 +60,14 @@ export const fanProfile = pgTable('fan_profile', {
   marketingOptIn: boolean('marketingOptIn').notNull().default(false),
   termsVersion: text('termsVersion').notNull(),
   termsAcceptedAt: timestamp('termsAcceptedAt').notNull().defaultNow(),
+  createdAt: timestamp('createdAt').notNull().defaultNow(),
+  updatedAt: timestamp('updatedAt').notNull().defaultNow(),
+})
+
+export const avatarCollection = pgTable('avatar_collection', {
+  userId: text('userId').primaryKey(),
+  personas: jsonb('personas').notNull().default([]),
+  activeId: text('activeId'),
   createdAt: timestamp('createdAt').notNull().defaultNow(),
   updatedAt: timestamp('updatedAt').notNull().defaultNow(),
 })

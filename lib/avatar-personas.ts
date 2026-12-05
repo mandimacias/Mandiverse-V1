@@ -483,7 +483,7 @@ export const WORLD_ZONES: WorldZone[] = [
 const STORAGE_KEY = "persona_world_saved_personas_v3";
 const ACTIVE_ID_KEY = "persona_world_active_persona_v3";
 
-function normalizePersona(raw: Partial<Persona>, idx: number): Persona {
+export function normalizePersona(raw: Partial<Persona>, idx: number): Persona {
   const bodyType: BodyType = raw.bodyType === "male" ? "male" : "female";
   const validHairIds = new Set(HAIRSTYLES.map((h) => h.id));
   const legacyHairMap: Record<string, HairstyleId> = {

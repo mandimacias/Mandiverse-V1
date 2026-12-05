@@ -3,11 +3,17 @@ import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import { auth } from '@/lib/auth'
 import { AuthForm } from '@/components/auth/auth-form'
+import { safeNextPath } from '@/lib/safe-next-path'
 
 export const metadata: Metadata = { title: 'Sign in | The Mandiverse' }
 
-export default async function SignInPage() {
+export default async function SignInPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>
+}) {
+  const next = safeNextPath((await searchParams).next)
   const session = await auth.api.getSession({ headers: await headers() })
-  if (session?.user) redirect('/account')
-  return <AuthForm mode="sign-in" />
+  if (session?.user) redirect(next ?? '/account')
+  return <AuthForm mode="sign-in" next={next} />
 }
