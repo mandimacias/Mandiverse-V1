@@ -101,23 +101,39 @@ export function WorldAvatar({
     const lerp = THREE.MathUtils.lerp
     danceBlend.current += ((dancing.current ? 1 : 0) - danceBlend.current) * Math.min(1, dt * 6)
     const dk = danceBlend.current
+    // Saturday Night Fever point: left hand on the hip, right arm jabs up-and-out then sweeps
+    // back in across the body. Sharpening the sine makes each point snap and hold on the beat.
+    const wave = Math.sin(t * 4.2)
+    const point = 0.5 + 0.5 * Math.sign(wave) * Math.pow(Math.abs(wave), 0.35)
+    // The rig never writes these channels, so they are set outright (scaled by the blend)
+    // to ease back to rest when the dance ends instead of freezing mid-pose.
+    // The rig faces +z, so `leftArm` (built at -x) is her anatomical right. On that arm a
+    // negative z swings the hand outward; on `rightArm` (at +x) outward is positive z.
+    rig.torso.rotation.z = (point - 0.5) * 0.14 * dk
+    rig.head.rotation.x = -point * 0.25 * dk
+    rig.leftArm.rotation.y = 0
+    rig.rightArm.rotation.y = 0
+    rig.leftForearm.rotation.z = 0
+    rig.rightForearm.rotation.z = -1.7 * dk
+    rig.rightLeg.rotation.z = point * 0.15 * dk
     if (dk > 0.001) {
-      const beat = t * 7.5
-      const sway = Math.sin(beat / 2)
-      rig.hips.position.y += Math.abs(Math.sin(beat)) * 0.07 * dk
-      rig.hips.rotation.z = lerp(rig.hips.rotation.z, sway * 0.16, dk)
-      rig.hips.rotation.y = lerp(rig.hips.rotation.y, sway * 0.25, dk)
-      rig.torso.rotation.y = lerp(rig.torso.rotation.y, -sway * 0.3, dk)
-      rig.head.rotation.z = lerp(rig.head.rotation.z, Math.sin(beat) * 0.12, dk)
-      rig.leftArm.rotation.x = lerp(rig.leftArm.rotation.x, -0.2, dk)
-      rig.rightArm.rotation.x = lerp(rig.rightArm.rotation.x, -0.2, dk)
-      rig.leftArm.rotation.z = lerp(rig.leftArm.rotation.z, 0.9 + (0.5 + 0.5 * sway) * 1.5, dk)
-      rig.rightArm.rotation.z = lerp(rig.rightArm.rotation.z, -(0.9 + (0.5 - 0.5 * sway) * 1.5), dk)
-      for (const fore of [rig.leftForearm, rig.rightForearm]) fore.rotation.x = lerp(fore.rotation.x, -0.5, dk)
-      rig.leftLeg.rotation.x = lerp(rig.leftLeg.rotation.x, -Math.max(0, sway) * 0.45, dk)
-      rig.rightLeg.rotation.x = lerp(rig.rightLeg.rotation.x, -Math.max(0, -sway) * 0.45, dk)
-      rig.leftShin.rotation.x = lerp(rig.leftShin.rotation.x, Math.max(0, sway) * 0.7, dk)
-      rig.rightShin.rotation.x = lerp(rig.rightShin.rotation.x, Math.max(0, -sway) * 0.7, dk)
+      rig.hips.position.y += Math.abs(Math.sin(t * 8.4)) * 0.04 * dk
+      rig.hips.rotation.z = lerp(rig.hips.rotation.z, (0.5 - point) * 0.24, dk)
+      rig.hips.rotation.y = lerp(rig.hips.rotation.y, (point - 0.5) * 0.2, dk)
+      rig.head.rotation.z = lerp(rig.head.rotation.z, (point - 0.5) * 0.3, dk)
+
+      rig.leftArm.rotation.x = lerp(rig.leftArm.rotation.x, lerp(-0.55, -0.15, point), dk)
+      rig.leftArm.rotation.z = lerp(rig.leftArm.rotation.z, lerp(0.55, -2.5, point), dk)
+      rig.leftForearm.rotation.x = lerp(rig.leftForearm.rotation.x, lerp(-0.3, 0, point), dk)
+
+      rig.rightArm.rotation.x = lerp(rig.rightArm.rotation.x, 0.25, dk)
+      rig.rightArm.rotation.z = lerp(rig.rightArm.rotation.z, 0.8, dk)
+      rig.rightForearm.rotation.x = lerp(rig.rightForearm.rotation.x, -0.15, dk)
+
+      rig.leftLeg.rotation.x = lerp(rig.leftLeg.rotation.x, -(1 - point) * 0.2, dk)
+      rig.leftShin.rotation.x = lerp(rig.leftShin.rotation.x, (1 - point) * 0.35, dk)
+      rig.rightLeg.rotation.x = lerp(rig.rightLeg.rotation.x, -point * 0.12, dk)
+      rig.rightShin.rotation.x = lerp(rig.rightShin.rotation.x, point * 0.2, dk)
     }
     if (hk > 0.001) {
       const squeeze = Math.sin(state.clock.elapsedTime * 3) * 0.06
