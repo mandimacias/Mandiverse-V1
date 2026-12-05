@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { BodyType, HairstyleId, Persona } from "./avatar-personas";
 import {
   create2DFaceTexture,
+  createCamoTexture,
   createDenimTexture,
   createHairStrandTextures,
   createNameplateTexture,
@@ -54,16 +55,23 @@ function createRoundPetiteHeadGeometry(bodyType: BodyType): THREE.BufferGeometry
     v.fromBufferAttribute(pos, i);
     const ny = v.y / 0.245;
 
-    // Soft round doll proportions (slightly cute rounder silhouette for female)
-    v.y *= isFemale ? 0.95 : 1.02;
-    v.z *= isFemale ? 1.03 : 0.99;
+    // Soft round petite doll proportions for female; stronger athletic masculine head for male
+    v.y *= isFemale ? 0.95 : 1.05;
+    v.z *= isFemale ? 1.03 : 0.97;
 
-    // Gentle delicate softness at the very bottom chin — keeps it round & petite!
     if (ny < -0.25) {
       const t = THREE.MathUtils.clamp((-0.25 - ny) / 0.75, 0, 1);
       const smoothT = t * t * (3 - 2 * t);
-      v.z *= 1 - smoothT * (isFemale ? 0.14 : 0.08);
-      v.x *= 1 - smoothT * 0.06;
+      if (isFemale) {
+        v.z *= 1 - smoothT * 0.14;
+        v.x *= 1 - smoothT * 0.06;
+      } else {
+        // Stronger squared masculine jaw & subtly defined chin
+        v.z *= 1 - smoothT * 0.04;
+        if (v.x > 0.04) {
+          v.x += smoothT * 0.012;
+        }
+      }
     }
 
     pos.setXYZ(i, v.x, v.y, v.z);
@@ -468,92 +476,268 @@ function buildHairstyle(
         group.add(tendril);
       }
     }
-  } else if (hairstyle === "curtain-crop") {
-    addScalpCap(0.44, 1.06);
+  } else if (hairstyle === "locs-cap") {
+    // Inspired directly by the male streetwear reference image: Freeform Locs + Olive Cap!
+    addScalpCap(0.46, 1.05, false);
 
-    const tufts = [
-      { pos: [0, 0.21, -0.07], scale: [1.3, 0.68, 1.18], r: 0.175 },
-      { pos: [0, 0.07, -0.17], scale: [1.18, 0.92, 0.76], r: 0.165 },
-      { pos: [-0.15, 0.12, -0.12], scale: [0.85, 0.92, 0.88], r: 0.13 },
-      { pos: [0.15, 0.12, -0.12], scale: [0.85, 0.92, 0.88], r: 0.13 },
+    // Dynamic textured freeform locs peeking out around both sides & the back
+    const locSpecs = [
+      // Left side locs
+      [-0.24, 0.08, 0.02, -0.55, 0.1, 0.14],
+      [-0.26, 0.03, -0.02, -0.82, 0.05, 0.15],
+      [-0.25, -0.02, -0.05, -1.05, -0.1, 0.14],
+      [-0.23, -0.07, -0.08, -1.25, -0.15, 0.13],
+      [-0.2, 0.11, -0.07, -0.45, -0.25, 0.14],
+      // Right side locs
+      [0.24, 0.08, 0.02, 0.55, -0.1, 0.14],
+      [0.26, 0.03, -0.02, 0.82, -0.05, 0.15],
+      [0.25, -0.02, -0.05, 1.05, 0.1, 0.14],
+      [0.23, -0.07, -0.08, 1.25, 0.15, 0.13],
+      [0.2, 0.11, -0.07, 0.45, 0.25, 0.14],
+      // Back locs fanning cleanly around the nape
+      [-0.14, 0.02, -0.22, -0.35, -0.7, 0.15],
+      [-0.07, -0.02, -0.24, -0.15, -0.85, 0.16],
+      [0.0, -0.03, -0.25, 0.0, -0.9, 0.16],
+      [0.07, -0.02, -0.24, 0.15, -0.85, 0.16],
+      [0.14, 0.02, -0.22, 0.35, -0.7, 0.15],
+      [-0.12, -0.09, -0.21, -0.3, -1.1, 0.13],
+      [0.0, -0.11, -0.22, 0.0, -1.15, 0.14],
+      [0.12, -0.09, -0.21, 0.3, -1.1, 0.13],
     ];
-    tufts.forEach((t) => {
-      const m = new THREE.Mesh(track(new THREE.SphereGeometry(t.r, 20, 16)), hairMat);
-      m.position.set(t.pos[0], t.pos[1], t.pos[2]);
-      m.scale.set(t.scale[0], t.scale[1], t.scale[2]);
-      m.castShadow = true;
-      group.add(m);
+    locSpecs.forEach(([x, y, z, rz, rx, len]) => {
+      const loc = new THREE.Mesh(
+        track(new THREE.CapsuleGeometry(0.026, len, 6, 10)),
+        hairMat
+      );
+      loc.position.set(x, y, z);
+      loc.rotation.set(rx, 0, rz);
+      loc.castShadow = true;
+      group.add(loc);
     });
 
+    // Olive-Sage Streetwear Baseball Cap tilted slightly sideways/back (Ref image!)
+    const capMat = new THREE.MeshStandardMaterial({
+      color: "#7E8357",
+      roughness: 0.78,
+      metalness: 0.04,
+    });
+    const capDarkMat = new THREE.MeshStandardMaterial({
+      color: "#5D623F",
+      roughness: 0.85,
+    });
+    disposables.push(capMat, capDarkMat);
+
+    const hatGroup = new THREE.Group();
+    hatGroup.position.set(0, 0.125, -0.01);
+    hatGroup.rotation.set(-0.22, -0.26, -0.06); // Cool angled streetwear cap tilt!
+
+    const crown = new THREE.Mesh(
+      track(new THREE.SphereGeometry(0.256, 32, 22, 0, Math.PI * 2, 0, Math.PI * 0.54)),
+      capMat
+    );
+    crown.scale.set(1.02, 0.9, 1.06);
+    crown.castShadow = true;
+    hatGroup.add(crown);
+
+    // Top cap button
+    const topBtn = new THREE.Mesh(
+      track(new THREE.SphereGeometry(0.024, 12, 10)),
+      capDarkMat
+    );
+    topBtn.position.set(0, 0.225, 0);
+    hatGroup.add(topBtn);
+
+    // Sculpted curved baseball cap brim extending out to the front-right
+    const brimGeo = track(
+      new THREE.CylinderGeometry(0.22, 0.23, 0.018, 28, 1, false, -Math.PI * 0.45, Math.PI * 0.9)
+    );
+    const brim = new THREE.Mesh(brimGeo, capDarkMat);
+    brim.position.set(0, 0.012, 0.145);
+    brim.scale.set(1.06, 1, 0.82);
+    brim.rotation.x = 0.08;
+    brim.castShadow = true;
+    hatGroup.add(brim);
+
+    group.add(hatGroup);
+  } else if (hairstyle === "rebel-quiff") {
+    // Sexy new-age James Dean short swept side-part comb-over / modern quiff!
+    addScalpCap(0.45, 1.035, false);
+
+    // Sculpted asymmetrical swept-over crown volume (lifted high from left part -> swept to right!)
+    const mainQuiff = new THREE.Mesh(
+      track(new THREE.SphereGeometry(0.18, 28, 22)),
+      hairMat
+    );
+    mainQuiff.scale.set(1.18, 0.66, 1.24);
+    mainQuiff.position.set(0.035, 0.242, 0.045);
+    mainQuiff.rotation.set(-0.22, -0.18, -0.18);
+    mainQuiff.castShadow = true;
+    group.add(mainQuiff);
+
+    // 5 sculpted sweeping comb-over ribbons arching smoothly from left side-part across the crown!
+    const sweepRows = [
+      { zOff: 0.145, liftY: 0.278, r: 0.044 },
+      { zOff: 0.095, liftY: 0.295, r: 0.048 },
+      { zOff: 0.035, liftY: 0.292, r: 0.048 },
+      { zOff: -0.03, liftY: 0.272, r: 0.045 },
+      { zOff: -0.095, liftY: 0.238, r: 0.042 },
+    ];
+    sweepRows.forEach((row) => {
+      const sweepCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.145, 0.185, row.zOff - 0.02),
+        new THREE.Vector3(-0.04, row.liftY, row.zOff + 0.025),
+        new THREE.Vector3(0.095, row.liftY - 0.018, row.zOff + 0.015),
+        new THREE.Vector3(0.215, 0.145, row.zOff - 0.035),
+        new THREE.Vector3(0.232, 0.04, row.zOff - 0.075),
+      ]);
+      const strand = new THREE.Mesh(
+        track(new THREE.TubeGeometry(sweepCurve, 22, row.r, 12, false)),
+        hairMat
+      );
+      strand.scale.set(1, 0.78, 1);
+      strand.castShadow = true;
+      group.add(strand);
+    });
+
+    // Effortless slightly tousled James Dean front curl dipping softly near the upper right brow
+    const rebelCurl = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.06, 0.255, 0.175),
+      new THREE.Vector3(0.04, 0.272, 0.205),
+      new THREE.Vector3(0.14, 0.228, 0.195),
+      new THREE.Vector3(0.19, 0.158, 0.165),
+    ]);
+    const curlMesh = new THREE.Mesh(
+      track(new THREE.TubeGeometry(rebelCurl, 18, 0.03, 10, false)),
+      hairMat
+    );
+    curlMesh.scale.set(1, 0.8, 0.85);
+    curlMesh.castShadow = true;
+    group.add(curlMesh);
+
+    // Clean sleek tapered left side comb-back & sideburns
     for (const side of [-1, 1] as const) {
-      for (let k = 0; k < 3; k++) {
-        const offset = k * 0.032;
-        const curve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(side * (0.04 + offset * 0.5), 0.238, 0.115 - offset * 0.35),
-          new THREE.Vector3(side * (0.14 + offset * 0.6), 0.192, 0.162 - offset * 0.45),
-          new THREE.Vector3(side * (0.22 + offset * 0.35), 0.102 - offset * 0.2, 0.115 - offset * 0.7),
-          new THREE.Vector3(side * (0.23 + offset * 0.15), 0.015 - offset * 0.25, 0.045 - offset * 0.8),
-        ]);
-        const strand = new THREE.Mesh(
-          track(new THREE.TubeGeometry(curve, 16, 0.032 - k * 0.004, 10, false)),
-          hairMat
-        );
-        strand.castShadow = true;
-        group.add(strand);
-      }
+      const sideSweep = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.205, 0.14, 0.09),
+        new THREE.Vector3(side * 0.238, 0.07, 0.03),
+        new THREE.Vector3(side * 0.232, -0.02, -0.05),
+      ]);
+      const sideMesh = new THREE.Mesh(
+        track(new THREE.TubeGeometry(sideSweep, 14, 0.03, 10, false)),
+        hairMat
+      );
+      sideMesh.scale.set(0.75, 1, 1);
+      group.add(sideMesh);
+    }
+  } else if (hairstyle === "dread-fringe") {
+    // Inspired by Ref Grid Row 2 Col 1: Cascading Textured Dreadlock Fringe!
+    addScalpCap(0.46, 1.05, false);
+
+    // Subtle warmer tip accent material for dynamic dread depth
+    const tipMat = new THREE.MeshPhysicalMaterial({
+      color: shiftHex(hairColor, 0.14),
+      map,
+      bumpMap,
+      bumpScale: 0.008,
+      roughness: 0.28,
+      clearcoat: 0.55,
+    });
+    disposables.push(tipMat);
+
+    // 7 iconic forward-draping forehead fringe locs (stopping cleanly above eyes!)
+    const frontFringe = [
+      { x: -0.14, yEnd: 0.08, zEnd: 0.21, sway: -0.04 },
+      { x: -0.095, yEnd: 0.095, zEnd: 0.24, sway: -0.025 },
+      { x: -0.048, yEnd: 0.11, zEnd: 0.255, sway: -0.01 },
+      { x: 0.0, yEnd: 0.115, zEnd: 0.26, sway: 0.015 },
+      { x: 0.05, yEnd: 0.105, zEnd: 0.252, sway: 0.02 },
+      { x: 0.1, yEnd: 0.09, zEnd: 0.235, sway: 0.03 },
+      { x: 0.145, yEnd: 0.075, zEnd: 0.205, sway: 0.045 },
+    ];
+    frontFringe.forEach((f, idx) => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(f.x * 0.55, 0.255, 0.02),
+        new THREE.Vector3(f.x * 0.95, 0.235, 0.155),
+        new THREE.Vector3(f.x + f.sway * 0.5, 0.165, f.zEnd * 0.96),
+        new THREE.Vector3(f.x + f.sway, f.yEnd, f.zEnd),
+      ]);
+      const loc = new THREE.Mesh(
+        track(new THREE.TubeGeometry(curve, 16, 0.024, 8, false)),
+        idx % 2 === 0 ? hairMat : tipMat
+      );
+      loc.castShadow = true;
+      group.add(loc);
+    });
+
+    // Side & back cascading dreads framing the temples and full back of head
+    const ringCount = 14;
+    for (let i = 0; i < ringCount; i++) {
+      const u = i / (ringCount - 1);
+      const theta = THREE.MathUtils.lerp(-2.55, 2.55, u);
+      // Skip dead front where fringe already drapes
+      if (Math.abs(theta) < 0.72) continue;
+      const sx = Math.sin(theta) * 0.25;
+      const sz = Math.cos(theta) * 0.23 - 0.02;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(sx * 0.45, 0.25, sz * 0.45 - 0.02),
+        new THREE.Vector3(sx * 0.98, 0.19, sz * 0.95),
+        new THREE.Vector3(sx * 1.15, 0.03, sz * 1.12),
+        new THREE.Vector3(sx * 1.12, -0.14 - (i % 3) * 0.03, sz * 1.08),
+      ]);
+      const loc = new THREE.Mesh(
+        track(new THREE.TubeGeometry(curve, 16, 0.026, 8, false)),
+        i % 3 === 0 ? tipMat : hairMat
+      );
+      loc.castShadow = true;
+      group.add(loc);
     }
   } else {
-    const fadeCap = new THREE.Mesh(
-      track(new THREE.SphereGeometry(0.25, 36, 26, 0, Math.PI * 2, 0, Math.PI * 0.45)),
-      hairMat
-    );
-    fadeCap.scale.set(1.03, bodyType === "male" ? 1.05 : 1.0, 1.03);
-    fadeCap.position.set(0, 0.018, -0.012);
-    fadeCap.rotation.x = -0.52;
-    fadeCap.castShadow = true;
-    group.add(fadeCap);
+    // liberty-spikes: Inspired by Ref Grid Row 1 Col 4 — Bold Punk Rockstar Liberty Spikes!
+    addScalpCap(0.46, 1.05, false);
 
-    // Full back & nape coverage for modern fade (zero bald spots!)
-    const fadeBackShell = new THREE.Mesh(
-      track(
-        new THREE.SphereGeometry(
-          0.252,
-          36,
-          26,
-          Math.PI * 0.96,
-          Math.PI * 1.08,
-          0,
-          Math.PI * 0.84
-        )
-      ),
-      hairMat
-    );
-    fadeBackShell.scale.set(1.03, bodyType === "male" ? 1.03 : 0.98, 1.03);
-    fadeBackShell.position.set(0, 0.004, -0.008);
-    fadeBackShell.castShadow = true;
-    group.add(fadeBackShell);
+    // Front-crown radial fan of 9 dramatic sculpted punk spikes
+    const frontSpikes = [
+      { angZ: -1.42, angX: 0.08, len: 0.25, r: 0.044 },
+      { angZ: -1.08, angX: 0.05, len: 0.29, r: 0.048 },
+      { angZ: -0.74, angX: 0.02, len: 0.32, r: 0.052 },
+      { angZ: -0.38, angX: 0.0, len: 0.34, r: 0.054 },
+      { angZ: 0.0, angX: -0.02, len: 0.35, r: 0.056 },
+      { angZ: 0.38, angX: 0.0, len: 0.34, r: 0.054 },
+      { angZ: 0.74, angX: 0.02, len: 0.32, r: 0.052 },
+      { angZ: 1.08, angX: 0.05, len: 0.29, r: 0.048 },
+      { angZ: 1.42, angX: 0.08, len: 0.25, r: 0.044 },
+    ];
+    frontSpikes.forEach((sp) => {
+      const coneGeo = track(new THREE.ConeGeometry(sp.r, sp.len, 12));
+      coneGeo.translate(0, sp.len * 0.5, 0);
+      const spike = new THREE.Mesh(coneGeo, hairMat);
+      spike.position.set(
+        -Math.sin(sp.angZ) * 0.2,
+        0.04 + Math.cos(sp.angZ) * 0.19,
+        0.03
+      );
+      spike.rotation.z = sp.angZ;
+      spike.rotation.x = sp.angX;
+      spike.castShadow = true;
+      group.add(spike);
+    });
 
-    const topCrop = new THREE.Mesh(
-      track(new THREE.SphereGeometry(0.19, 28, 20)),
-      hairMat
-    );
-    topCrop.scale.set(1.06, 0.56, 1.14);
-    topCrop.position.set(0, 0.21, -0.01);
-    topCrop.castShadow = true;
-    group.add(topCrop);
-
-    const hairlineCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.215, 0.098, 0.08),
-      new THREE.Vector3(-0.14, 0.17, 0.155),
-      new THREE.Vector3(0, 0.186, 0.178),
-      new THREE.Vector3(0.14, 0.17, 0.155),
-      new THREE.Vector3(0.215, 0.098, 0.08),
-    ]);
-    const hairline = new THREE.Mesh(
-      track(new THREE.TubeGeometry(hairlineCurve, 20, 0.022, 10, false)),
-      hairMat
-    );
-    group.add(hairline);
+    // Staggered back row of 6 spikes so the punk silhouette rocks from 360 degrees!
+    const backSpikes = [-1.15, -0.7, -0.24, 0.24, 0.7, 1.15];
+    backSpikes.forEach((angZ) => {
+      const len = 0.27;
+      const coneGeo = track(new THREE.ConeGeometry(0.046, len, 12));
+      coneGeo.translate(0, len * 0.5, 0);
+      const spike = new THREE.Mesh(coneGeo, hairMat);
+      spike.position.set(
+        -Math.sin(angZ) * 0.19,
+        0.03 + Math.cos(angZ) * 0.18,
+        -0.12
+      );
+      spike.rotation.z = angZ;
+      spike.rotation.x = -0.45;
+      spike.castShadow = true;
+      group.add(spike);
+    });
   }
 
   return { group, disposables };
@@ -591,6 +775,7 @@ export function buildAvatarRig(
     eyeColor: persona.eyeColor,
     hairColor: persona.hairColor,
     emotion: persona.emotion,
+    facialHair: persona.facialHair,
     makeup: persona.makeup,
   };
   const faceOpenTex = trackTex(
@@ -603,6 +788,7 @@ export function buildAvatarRig(
     create2DFaceTexture({ ...baseFaceParams, blinkPhase: 1 })
   );
   const denimTex = trackTex(createDenimTexture());
+  const camoTex = trackTex(createCamoTexture());
 
   // Soft satin-gloss porcelain material so the 2D Bratz art stays crisp & luminous!
   const faceSkinMat = trackMat(
@@ -712,40 +898,93 @@ export function buildAvatarRig(
 
   const soleMat = trackMat(
     new THREE.MeshPhysicalMaterial({
-      color: isChrome ? "#1E2028" : "#C9C2E8",
+      color: isChrome ? "#1E2028" : isFemale ? "#C9C2E8" : "#24262E",
       roughness: 0.35,
       metalness: 0.3,
     })
   );
 
+  // Masculine streetwear fabric materials (Matte heavyweight tee, Olive Camo vest/cargo, Charcoal varsity!)
+  const matteBlackTeeMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: "#1B1B20",
+      roughness: 0.82,
+      metalness: 0.04,
+    })
+  );
+
+  const camoCargoMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: "#FFFFFF",
+      map: camoTex,
+      roughness: 0.82,
+      metalness: 0.04,
+    })
+  );
+
+  const oliveTrimMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: "#3F4B30",
+      roughness: 0.72,
+      metalness: 0.08,
+    })
+  );
+
+  const slateCargoMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: "#31353E",
+      roughness: 0.76,
+      metalness: 0.06,
+    })
+  );
+
+  const varsityCreamMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: "#ECE9E2",
+      roughness: 0.65,
+      metalness: 0.04,
+    })
+  );
+
+  const goldChainMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: "#F0C96A",
+      metalness: 0.92,
+      roughness: 0.16,
+      clearcoat: 0.8,
+    })
+  );
+
+  const malePantsMat = isChrome ? camoCargoMat : slateCargoMat;
+
   // Root & Hierarchy
   const root = new THREE.Group();
-  const baseHipY = isFemale ? 0.87 : 0.92;
+  const baseHipY = isFemale ? 0.87 : 0.94;
 
   const hips = new THREE.Group();
   hips.position.y = baseHipY;
   root.add(hips);
 
-  const pelvisWidth = isFemale ? 0.16 : 0.15;
+  const pelvisWidth = isFemale ? 0.16 : 0.165;
   const pelvis = new THREE.Mesh(
     trackGeo(new THREE.SphereGeometry(pelvisWidth, 24, 18)),
-    isChrome ? baggyDenimMat : luxeTrouserMat
+    isFemale ? (isChrome ? baggyDenimMat : luxeTrouserMat) : malePantsMat
   );
-  pelvis.scale.set(1.14, 0.78, 0.84);
+  pelvis.scale.set(isFemale ? 1.14 : 1.08, 0.78, 0.86);
   pelvis.castShadow = true;
   hips.add(pelvis);
 
   const belt = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(pelvisWidth * 1.04, pelvisWidth * 1.12, 0.058, 24)),
-    isChrome ? blackSleekMat : lilacAccentMat
+    trackGeo(new THREE.CylinderGeometry(pelvisWidth * 1.04, pelvisWidth * 1.1, 0.058, 24)),
+    isFemale ? (isChrome ? blackSleekMat : lilacAccentMat) : matteBlackTeeMat
   );
   belt.position.y = 0.05;
-  belt.scale.set(1.06, 1, 0.82);
+  belt.scale.set(1.06, 1, 0.84);
   hips.add(belt);
 
   const buckle = new THREE.Mesh(
     trackGeo(new THREE.BoxGeometry(0.062, 0.04, 0.024)),
-    earringMat
+    isFemale ? earringMat : goldChainMat
   );
   buckle.position.set(0, 0.05, pelvisWidth * 0.9);
   hips.add(buckle);
@@ -754,138 +993,258 @@ export function buildAvatarRig(
   torso.position.y = 0.08;
   hips.add(torso);
 
-  const shoulderHalfW = isFemale ? 0.168 : 0.22;
-  const torsoHeight = isFemale ? 0.39 : 0.43;
+  const shoulderHalfW = isFemale ? 0.168 : 0.242;
+  const torsoHeight = isFemale ? 0.39 : 0.45;
 
-  if (isChrome && isFemale) {
-    const midriff = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.094, 0.114, 0.145, 24)),
-      bodySkinMat
-    );
-    midriff.position.y = 0.055;
-    midriff.scale.set(1.04, 1, 0.76);
-    midriff.castShadow = true;
-    torso.add(midriff);
-  } else {
-    const lowerTop = new THREE.Mesh(
-      trackGeo(
-        new THREE.CylinderGeometry(
-          isFemale ? 0.104 : 0.14,
-          isFemale ? 0.122 : 0.145,
-          0.16,
-          24
-        )
-      ),
+  if (isFemale) {
+    // FEMALE OUTFITS (Glossy Chrome Street Puffer Vest OR Gallery Luxe Puffy Cream Bomber)
+    if (isChrome) {
+      const midriff = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.094, 0.114, 0.145, 24)),
+        bodySkinMat
+      );
+      midriff.position.y = 0.055;
+      midriff.scale.set(1.04, 1, 0.76);
+      midriff.castShadow = true;
+      torso.add(midriff);
+    } else {
+      const lowerTop = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.104, 0.122, 0.16, 24)),
+        lilacAccentMat
+      );
+      lowerTop.position.y = 0.06;
+      lowerTop.scale.set(1.06, 1, 0.8);
+      lowerTop.castShadow = true;
+      torso.add(lowerTop);
+    }
+
+    const chestTop = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.132, 0.098, 0.26, 24)),
       isChrome ? blackSleekMat : lilacAccentMat
     );
-    lowerTop.position.y = 0.06;
-    lowerTop.scale.set(1.06, 1, 0.8);
-    lowerTop.castShadow = true;
-    torso.add(lowerTop);
+    chestTop.position.y = 0.24;
+    chestTop.scale.set(1.06, 1, 0.8);
+    chestTop.castShadow = true;
+    torso.add(chestTop);
+
+    const outerMat = isChrome ? chromePufferMat : creamPufferMat;
+    const puffRibCount = 3;
+    for (let i = 0; i < puffRibCount; i++) {
+      const t = i / (puffRibCount - 1);
+      const ribY = 0.14 + t * 0.19;
+      const ribR = THREE.MathUtils.lerp(0.126, 0.15, t);
+      const pufferGeo = trackGeo(
+        new THREE.TorusGeometry(ribR, isChrome ? 0.042 : 0.05, 14, 32, Math.PI * 1.68)
+      );
+      pufferGeo.rotateX(Math.PI / 2);
+      const pufferArc = new THREE.Mesh(pufferGeo, outerMat);
+      pufferArc.rotation.y = -0.66 * Math.PI;
+      pufferArc.position.set(0, ribY, -0.008);
+      pufferArc.scale.set(1.06, 1, 0.86);
+      pufferArc.castShadow = true;
+      torso.add(pufferArc);
+    }
+
+    const collarGeo = trackGeo(
+      new THREE.TorusGeometry(0.102, 0.034, 14, 28, Math.PI * 1.52)
+    );
+    collarGeo.rotateX(Math.PI / 2);
+    const collar = new THREE.Mesh(collarGeo, outerMat);
+    collar.rotation.y = -0.74 * Math.PI;
+    collar.position.set(0, torsoHeight - 0.01, -0.01);
+    collar.castShadow = true;
+    torso.add(collar);
+  } else {
+    // MALE OUTFITS — Broad Athletic Streetwear Silhouette!
+    if (isChrome) {
+      // Male Outfit 1: Heavyweight Boxy Black Tee + Olive Camo Tactical Utility Vest (Ref image!)
+      const boxyTee = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.205, 0.182, 0.45, 24)),
+        matteBlackTeeMat
+      );
+      boxyTee.position.y = 0.21;
+      boxyTee.scale.set(1.12, 1, 0.78);
+      boxyTee.castShadow = true;
+      torso.add(boxyTee);
+
+      // Crewneck tee collar rib
+      const teeCollar = new THREE.Mesh(
+        trackGeo(new THREE.TorusGeometry(0.088, 0.018, 10, 24)),
+        matteBlackTeeMat
+      );
+      teeCollar.rotation.x = Math.PI / 2;
+      teeCollar.position.y = torsoHeight - 0.015;
+      torso.add(teeCollar);
+
+      // Sculpted Olive Camo Tactical Utility Vest plate (front & back)
+      const vestCore = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(0.32, 0.31, 0.27)),
+        camoCargoMat
+      );
+      vestCore.position.set(0, 0.23, 0.005);
+      vestCore.castShadow = true;
+      torso.add(vestCore);
+
+      // Tactical shoulder straps over the black tee
+      for (const side of [-1, 1] as const) {
+        const strap = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(0.068, 0.14, 0.24)),
+          camoCargoMat
+        );
+        strap.position.set(side * 0.125, 0.39, 0);
+        strap.castShadow = true;
+        torso.add(strap);
+      }
+
+      // 3 Tactical Front Utility Pouches
+      for (let p = -1; p <= 1; p++) {
+        const pouch = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(0.082, 0.105, 0.048)),
+          oliveTrimMat
+        );
+        pouch.position.set(p * 0.095, 0.165, 0.148);
+        pouch.castShadow = true;
+        torso.add(pouch);
+
+        const flap = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(0.084, 0.026, 0.052)),
+          camoCargoMat
+        );
+        flap.position.set(p * 0.095, 0.212, 0.15);
+        torso.add(flap);
+      }
+
+      // Red/White Streetwear Chest Patch (nod to the TRILLIONZ vest patch in ref image!)
+      const patchBack = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(0.15, 0.052, 0.016)),
+        trackMat(new THREE.MeshStandardMaterial({ color: "#F4F2EC", roughness: 0.6 }))
+      );
+      patchBack.position.set(0, 0.305, 0.144);
+      torso.add(patchBack);
+
+      const patchRed = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(0.132, 0.036, 0.018)),
+        trackMat(new THREE.MeshStandardMaterial({ color: "#C84B31", roughness: 0.5 }))
+      );
+      patchRed.position.set(0, 0.305, 0.146);
+      torso.add(patchRed);
+
+      // Gold pocket chain accent
+      const pocketChain = new THREE.Mesh(
+        trackGeo(new THREE.TorusGeometry(0.028, 0.006, 8, 16)),
+        goldChainMat
+      );
+      pocketChain.position.set(0.095, 0.155, 0.175);
+      torso.add(pocketChain);
+    } else {
+      // Male Outfit 2: Broad Athletic Heavyweight Varsity Bomber + Dark Tee
+      const innerTee = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.185, 0.165, 0.43, 24)),
+        matteBlackTeeMat
+      );
+      innerTee.position.y = 0.21;
+      innerTee.scale.set(1.08, 1, 0.78);
+      innerTee.castShadow = true;
+      torso.add(innerTee);
+
+      // Open-front boxy athletic cream varsity jacket panels
+      for (const side of [-1, 1] as const) {
+        const panel = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(0.165, 0.38, 0.285)),
+          varsityCreamMat
+        );
+        panel.position.set(side * 0.118, 0.23, -0.005);
+        panel.castShadow = true;
+        torso.add(panel);
+      }
+
+      // Back panel of varsity bomber
+      const backPanel = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(0.36, 0.38, 0.14)),
+        varsityCreamMat
+      );
+      backPanel.position.set(0, 0.23, -0.082);
+      backPanel.castShadow = true;
+      torso.add(backPanel);
+
+      // Charcoal ribbed varsity collar (baked horizontal + cleanly open at +Z front!)
+      const vCollarGeo = trackGeo(
+        new THREE.TorusGeometry(0.112, 0.024, 12, 24, Math.PI * 1.48)
+      );
+      vCollarGeo.rotateX(Math.PI / 2);
+      const vCollar = new THREE.Mesh(vCollarGeo, slateCargoMat);
+      vCollar.rotation.y = -0.76 * Math.PI;
+      vCollar.position.set(0, torsoHeight - 0.012, -0.01);
+      torso.add(vCollar);
+
+      const vHem = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.195, 0.188, 0.055, 24)),
+        slateCargoMat
+      );
+      vHem.position.y = 0.05;
+      vHem.scale.set(1.12, 1, 0.8);
+      torso.add(vHem);
+    }
   }
 
-  const chestTop = new THREE.Mesh(
-    trackGeo(
-      new THREE.CylinderGeometry(
-        isFemale ? 0.132 : 0.175,
-        isFemale ? 0.098 : 0.14,
-        0.26,
-        24
-      )
-    ),
-    isChrome ? blackSleekMat : lilacAccentMat
-  );
-  chestTop.position.y = 0.24;
-  chestTop.scale.set(1.06, 1, 0.8);
-  chestTop.castShadow = true;
-  torso.add(chestTop);
-
-  const outerMat = isChrome ? chromePufferMat : creamPufferMat;
-  const puffRibCount = 3;
-  for (let i = 0; i < puffRibCount; i++) {
-    const t = i / (puffRibCount - 1);
-    const ribY = 0.14 + t * 0.19;
-    const ribR = THREE.MathUtils.lerp(
-      isFemale ? 0.126 : 0.162,
-      isFemale ? 0.15 : 0.192,
-      t
-    );
-    const pufferGeo = trackGeo(
-      new THREE.TorusGeometry(
-        ribR,
-        isChrome ? 0.042 : 0.05,
-        14,
-        32,
-        Math.PI * 1.68
-      )
-    );
-    pufferGeo.rotateX(Math.PI / 2);
-    const pufferArc = new THREE.Mesh(pufferGeo, outerMat);
-    pufferArc.rotation.y = -0.66 * Math.PI;
-    pufferArc.position.set(0, ribY, -0.008);
-    pufferArc.scale.set(1.06, 1, 0.86);
-    pufferArc.castShadow = true;
-    torso.add(pufferArc);
-  }
-
-  const collarGeo = trackGeo(
-    new THREE.TorusGeometry(0.102, 0.034, 14, 28, Math.PI * 1.52)
-  );
-  collarGeo.rotateX(Math.PI / 2);
-  const collar = new THREE.Mesh(collarGeo, outerMat);
-  collar.rotation.y = -0.74 * Math.PI;
-  collar.position.set(0, torsoHeight - 0.01, -0.01);
-  collar.castShadow = true;
-  torso.add(collar);
-
-  // Graceful slender neck
+  // Neck (Graceful slender neck on Female; Stronger athletic neck on Male!)
   const neck = new THREE.Mesh(
     trackGeo(
       new THREE.CylinderGeometry(
-        isFemale ? 0.042 : 0.054,
-        isFemale ? 0.052 : 0.064,
-        0.13,
+        isFemale ? 0.042 : 0.062,
+        isFemale ? 0.052 : 0.072,
+        0.135,
         20
       )
     ),
     bodySkinMat
   );
-  neck.position.y = torsoHeight + 0.046;
+  neck.position.y = torsoHeight + 0.048;
   neck.castShadow = true;
   torso.add(neck);
 
-  const necklace = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(isFemale ? 0.054 : 0.062, 0.007, 10, 24)),
-    earringMat
-  );
-  necklace.rotation.x = Math.PI / 2 + 0.12;
-  necklace.position.y = torsoHeight + 0.014;
-  torso.add(necklace);
+  // Necklace (Glossy choker on Female; Cool gold chain on Male!)
+  if (isFemale) {
+    const necklace = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(0.054, 0.007, 10, 24)),
+      earringMat
+    );
+    necklace.rotation.x = Math.PI / 2 + 0.12;
+    necklace.position.y = torsoHeight + 0.014;
+    torso.add(necklace);
+  } else {
+    const chain = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(0.082, 0.0065, 8, 24)),
+      goldChainMat
+    );
+    chain.rotation.x = Math.PI / 2 + 0.25;
+    chain.position.set(0, torsoHeight - 0.012, 0.02);
+    torso.add(chain);
+  }
 
   // =====================
-  // ROUND, PETITE HEAD WITH CRISP 2D BRATZ FACE
+  // HEAD (Petite Round Doll on Female; Stronger Masculine Head on Male!)
   // =====================
   const head = new THREE.Group();
-  head.position.y = torsoHeight + 0.242;
-  // Petite & adorably round head scale (automatically scales hair & earrings cleanly!)
+  head.position.y = torsoHeight + (isFemale ? 0.242 : 0.255);
   if (isFemale) {
     head.scale.set(0.84, 0.82, 0.84);
   } else {
-    head.scale.set(0.88, 0.88, 0.88);
+    head.scale.set(0.9, 0.92, 0.9);
   }
   torso.add(head);
 
   const headGeo = trackGeo(createRoundPetiteHeadGeometry(persona.bodyType));
   const headMesh = new THREE.Mesh(headGeo, faceSkinMat);
-  headMesh.rotation.y = -Math.PI / 2; // Maps 2D canvas front center (1024, 512) squarely to +Z!
+  headMesh.rotation.y = -Math.PI / 2;
   headMesh.castShadow = true;
   headMesh.receiveShadow = true;
   head.add(headMesh);
 
-  // Dainty Ears & Chunky Silver/Gold Hoop Earrings
+  // Ears (Chunky Hoop Earrings on Female; Clean Masculine Ears on Male!)
   for (const side of [-1, 1] as const) {
     const ear = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.036, 14, 12)),
+      trackGeo(new THREE.SphereGeometry(isFemale ? 0.036 : 0.042, 14, 12)),
       bodySkinMat
     );
     ear.scale.set(0.46, 1.08, 0.78);
@@ -893,89 +1252,148 @@ export function buildAvatarRig(
     ear.rotation.y = side * 0.24;
     head.add(ear);
 
-    const hoop = new THREE.Mesh(
-      trackGeo(
-        new THREE.TorusGeometry(
-          isFemale ? 0.036 : 0.014,
-          isFemale ? 0.0062 : 0.0042,
-          10,
-          22
-        )
-      ),
-      earringMat
-    );
-    hoop.position.set(side * 0.248, -0.076, -0.002);
-    hoop.rotation.y = Math.PI / 2 - side * 0.14;
-    head.add(hoop);
+    if (isFemale) {
+      const hoop = new THREE.Mesh(
+        trackGeo(new THREE.TorusGeometry(0.036, 0.0062, 10, 22)),
+        earringMat
+      );
+      hoop.position.set(side * 0.248, -0.076, -0.002);
+      hoop.rotation.y = Math.PI / 2 - side * 0.14;
+      head.add(hoop);
+    }
   }
 
-  // Hairstyle (all 7 styles fit seamlessly on the round petite head!)
+  // Hairstyle
   const builtHair = buildHairstyle(persona.hairstyle, persona.hairColor, persona.bodyType);
   disposables.push(...builtHair.disposables);
   const hairGroup = builtHair.group;
   head.add(hairGroup);
 
   // =====================
-  // ARMS
+  // ARMS (Sleek on Female; Broad Athletic + Oversized Tee Sleeves / Varsity Sleeves on Male!)
   // =====================
   const buildArm = (side: -1 | 1) => {
     const upperGroup = new THREE.Group();
-    upperGroup.position.set(side * (shoulderHalfW + 0.026), torsoHeight - 0.055, 0);
+    upperGroup.position.set(
+      side * (shoulderHalfW + (isFemale ? 0.026 : 0.018)),
+      torsoHeight - 0.055,
+      0
+    );
     torso.add(upperGroup);
 
-    const sleeveIsPuffer = !isChrome;
-    const armRadius = sleeveIsPuffer ? 0.064 : isFemale ? 0.036 : 0.048;
+    if (isFemale) {
+      const sleeveIsPuffer = !isChrome;
+      const armRadius = sleeveIsPuffer ? 0.064 : 0.036;
+
+      const shoulder = new THREE.Mesh(
+        trackGeo(new THREE.SphereGeometry(armRadius * 1.06, 16, 14)),
+        sleeveIsPuffer ? creamPufferMat : bodySkinMat
+      );
+      shoulder.castShadow = true;
+      upperGroup.add(shoulder);
+
+      const upperArm = new THREE.Mesh(
+        trackGeo(new THREE.CapsuleGeometry(armRadius * 0.94, 0.22, 10, 16)),
+        sleeveIsPuffer ? creamPufferMat : bodySkinMat
+      );
+      upperArm.position.y = -0.13;
+      upperArm.castShadow = true;
+      upperGroup.add(upperArm);
+
+      const forearmGroup = new THREE.Group();
+      forearmGroup.position.y = -0.25;
+      upperGroup.add(forearmGroup);
+
+      const forearm = new THREE.Mesh(
+        trackGeo(new THREE.CapsuleGeometry(sleeveIsPuffer ? 0.056 : 0.032, 0.21, 10, 16)),
+        sleeveIsPuffer ? creamPufferMat : bodySkinMat
+      );
+      forearm.position.y = -0.115;
+      forearm.castShadow = true;
+      forearmGroup.add(forearm);
+
+      if (sleeveIsPuffer) {
+        const cuff = new THREE.Mesh(
+          trackGeo(new THREE.TorusGeometry(0.044, 0.013, 10, 18)),
+          lilacAccentMat
+        );
+        cuff.rotation.x = Math.PI / 2;
+        cuff.position.y = -0.22;
+        forearmGroup.add(cuff);
+      }
+
+      const hand = new THREE.Mesh(
+        trackGeo(new THREE.SphereGeometry(0.034, 14, 12)),
+        bodySkinMat
+      );
+      hand.scale.set(0.82, 1.18, 0.65);
+      hand.position.y = -0.255;
+      forearmGroup.add(hand);
+
+      return { upperGroup, forearmGroup };
+    }
+
+    // MALE ARMS: Oversized Short Tee Sleeve + Muscular Forearm (Tactical Streetwear)
+    // OR Heavyweight Charcoal Varsity Sleeve (Varsity Street)!
+    const upperMat = isChrome ? matteBlackTeeMat : slateCargoMat;
+    const forearmMat = isChrome ? bodySkinMat : slateCargoMat;
+    const sleeveR = isChrome ? 0.072 : 0.068;
 
     const shoulder = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(armRadius * 1.06, 16, 14)),
-      sleeveIsPuffer ? creamPufferMat : bodySkinMat
+      trackGeo(new THREE.SphereGeometry(sleeveR * 1.05, 16, 14)),
+      upperMat
     );
     shoulder.castShadow = true;
     upperGroup.add(shoulder);
 
-    const upperArm = new THREE.Mesh(
-      trackGeo(new THREE.CapsuleGeometry(armRadius * 0.94, 0.22, 10, 16)),
-      sleeveIsPuffer ? creamPufferMat : bodySkinMat
+    // Dropped oversized tee sleeve / varsity upper sleeve
+    const upperSleeve = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(sleeveR * 0.96, sleeveR * 1.04, 0.22, 18)),
+      upperMat
     );
-    upperArm.position.y = -0.13;
-    upperArm.castShadow = true;
-    upperGroup.add(upperArm);
+    upperSleeve.position.y = -0.115;
+    upperSleeve.castShadow = true;
+    upperGroup.add(upperSleeve);
+
+    // Muscular skin bicep emerging cleanly from tee sleeve
+    if (isChrome) {
+      const bicep = new THREE.Mesh(
+        trackGeo(new THREE.CapsuleGeometry(0.05, 0.09, 8, 14)),
+        bodySkinMat
+      );
+      bicep.position.y = -0.22;
+      bicep.castShadow = true;
+      upperGroup.add(bicep);
+    }
 
     const forearmGroup = new THREE.Group();
-    forearmGroup.position.y = -0.25;
+    forearmGroup.position.y = -0.26;
     upperGroup.add(forearmGroup);
 
     const forearm = new THREE.Mesh(
-      trackGeo(
-        new THREE.CapsuleGeometry(
-          sleeveIsPuffer ? 0.056 : isFemale ? 0.032 : 0.042,
-          0.21,
-          10,
-          16
-        )
-      ),
-      sleeveIsPuffer ? creamPufferMat : bodySkinMat
+      trackGeo(new THREE.CapsuleGeometry(isChrome ? 0.048 : 0.056, 0.22, 10, 16)),
+      forearmMat
     );
     forearm.position.y = -0.115;
     forearm.castShadow = true;
     forearmGroup.add(forearm);
 
-    if (sleeveIsPuffer) {
+    if (!isChrome) {
       const cuff = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(0.044, 0.013, 10, 18)),
-        lilacAccentMat
+        trackGeo(new THREE.TorusGeometry(0.048, 0.014, 10, 18)),
+        varsityCreamMat
       );
       cuff.rotation.x = Math.PI / 2;
-      cuff.position.y = -0.22;
+      cuff.position.y = -0.225;
       forearmGroup.add(cuff);
     }
 
     const hand = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(isFemale ? 0.034 : 0.042, 14, 12)),
+      trackGeo(new THREE.SphereGeometry(0.048, 14, 12)),
       bodySkinMat
     );
-    hand.scale.set(0.82, 1.18, 0.65);
-    hand.position.y = -0.255;
+    hand.scale.set(0.88, 1.15, 0.72);
+    hand.position.y = -0.26;
     forearmGroup.add(hand);
 
     return { upperGroup, forearmGroup };
@@ -985,22 +1403,26 @@ export function buildAvatarRig(
   const rightArmRig = buildArm(1);
 
   // =====================
-  // LEGS & BOOTS
+  // LEGS & BOOTS / CARGO PANTS
   // =====================
   const buildLeg = (side: -1 | 1) => {
     const legGroup = new THREE.Group();
-    legGroup.position.set(side * (isFemale ? 0.088 : 0.095), -0.04, 0);
+    legGroup.position.set(side * (isFemale ? 0.088 : 0.102), -0.04, 0);
     hips.add(legGroup);
 
-    const pantMat = isChrome ? baggyDenimMat : luxeTrouserMat;
-    const thighLen = isFemale ? 0.36 : 0.39;
-    const shinLen = isFemale ? 0.39 : 0.41;
+    const pantMat = isFemale
+      ? isChrome
+        ? baggyDenimMat
+        : luxeTrouserMat
+      : malePantsMat;
+    const thighLen = isFemale ? 0.36 : 0.4;
+    const shinLen = isFemale ? 0.39 : 0.42;
 
     const thigh = new THREE.Mesh(
       trackGeo(
         new THREE.CylinderGeometry(
-          isChrome ? 0.096 : 0.088,
-          isChrome ? 0.118 : 0.1,
+          isFemale ? (isChrome ? 0.096 : 0.088) : 0.106,
+          isFemale ? (isChrome ? 0.118 : 0.1) : 0.112,
           thighLen,
           20
         )
@@ -1011,6 +1433,17 @@ export function buildAvatarRig(
     thigh.castShadow = true;
     legGroup.add(thigh);
 
+    // Sculpted side cargo pocket on Male cargo pants!
+    if (!isFemale) {
+      const cargoPocket = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(0.036, 0.125, 0.095)),
+        isChrome ? oliveTrimMat : matteBlackTeeMat
+      );
+      cargoPocket.position.set(side * 0.104, -thighLen * 0.58, 0.01);
+      cargoPocket.castShadow = true;
+      legGroup.add(cargoPocket);
+    }
+
     const shinGroup = new THREE.Group();
     shinGroup.position.y = -thighLen;
     legGroup.add(shinGroup);
@@ -1018,8 +1451,8 @@ export function buildAvatarRig(
     const shin = new THREE.Mesh(
       trackGeo(
         new THREE.CylinderGeometry(
-          isChrome ? 0.116 : 0.098,
-          isChrome ? 0.142 : 0.116,
+          isFemale ? (isChrome ? 0.116 : 0.098) : 0.11,
+          isFemale ? (isChrome ? 0.142 : 0.116) : 0.116,
           shinLen,
           20
         )
@@ -1032,20 +1465,20 @@ export function buildAvatarRig(
 
     const footY = -shinLen - 0.035;
     const shoeUpper = new THREE.Mesh(
-      trackGeo(new THREE.CapsuleGeometry(0.068, 0.11, 10, 16)),
+      trackGeo(new THREE.CapsuleGeometry(isFemale ? 0.068 : 0.074, 0.12, 10, 16)),
       bootMat
     );
     shoeUpper.rotation.x = Math.PI / 2;
-    shoeUpper.scale.set(1.05, 1.0, 0.78);
-    shoeUpper.position.set(0, footY + 0.02, 0.045);
+    shoeUpper.scale.set(1.06, 1.0, 0.78);
+    shoeUpper.position.set(0, footY + 0.02, 0.048);
     shoeUpper.castShadow = true;
     shinGroup.add(shoeUpper);
 
     const shoeSole = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(0.145, 0.048, 0.245)),
+      trackGeo(new THREE.BoxGeometry(isFemale ? 0.145 : 0.158, 0.05, 0.26)),
       soleMat
     );
-    shoeSole.position.set(0, footY - 0.015, 0.042);
+    shoeSole.position.set(0, footY - 0.015, 0.045);
     shoeSole.castShadow = true;
     shinGroup.add(shoeSole);
 

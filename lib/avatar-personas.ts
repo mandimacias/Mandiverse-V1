@@ -6,8 +6,10 @@ export type HairstyleId =
   | "hime-bangs"
   | "sleek-clips"
   | "high-bun-tendrils"
-  | "curtain-crop"
-  | "modern-fade";
+  | "locs-cap"
+  | "rebel-quiff"
+  | "dread-fringe"
+  | "liberty-spikes";
 
 export type OutfitId = "chrome-street" | "gallery-luxe";
 
@@ -22,6 +24,13 @@ export type EmotionId =
 export type BlushIntensity = "soft" | "doll" | "editorial";
 
 export type FaceDetailId = "none" | "freckles" | "beauty-mark";
+
+export type FacialHairId =
+  | "none"
+  | "stubble"
+  | "mustache"
+  | "mustache-goatee"
+  | "full-beard";
 
 export interface MakeupConfig {
   lipColor: string;
@@ -42,6 +51,7 @@ export interface Persona {
   hairColor: string;
   outfit: OutfitId;
   emotion: EmotionId;
+  facialHair: FacialHairId;
   makeup: MakeupConfig;
   createdAt: number;
 }
@@ -55,14 +65,18 @@ export interface HairstyleOption {
   id: HairstyleId;
   label: string;
   length: "Long" | "Short";
+  styleTag: "Femme" | "Masc";
   description: string;
 }
 
 export interface OutfitOption {
   id: OutfitId;
   label: string;
+  maleLabel: string;
   tagline: string;
+  maleTagline: string;
   description: string;
+  maleDescription: string;
   accent: string;
 }
 
@@ -70,6 +84,12 @@ export interface EmotionOption {
   id: EmotionId;
   label: string;
   emoji: string;
+  description: string;
+}
+
+export interface FacialHairOption {
+  id: FacialHairId;
+  label: string;
   description: string;
 }
 
@@ -95,8 +115,8 @@ export const DEFAULT_MAKEUP_FEMALE: MakeupConfig = {
 };
 
 export const DEFAULT_MAKEUP_MALE: MakeupConfig = {
-  lipColor: "#B7756E",
-  blushColor: "#D47B72",
+  lipColor: "#9B6254",
+  blushColor: "#C87A6B",
   blushIntensity: "soft",
   eyeshadowColor: "none",
   faceDetail: "none",
@@ -168,42 +188,50 @@ export const EYESHADOW_COLORS: SwatchOption[] = [
   { name: "Bronze Glow", hex: "#B87A52" },
 ];
 
+export const FACIAL_HAIR_OPTIONS: FacialHairOption[] = [
+  { id: "none", label: "Clean Shaven", description: "Smooth clean-shaven look" },
+  { id: "stubble", label: "5 O'Clock Shadow", description: "Subtle textured jaw & chin shadow" },
+  { id: "mustache", label: "Mustache", description: "Clean sculpted streetwear mustache" },
+  { id: "mustache-goatee", label: "Stache + Goatee", description: "Styled mustache with chin goatee" },
+  { id: "full-beard", label: "Short Beard", description: "Groomed short beard, jawline & stache" },
+];
+
 export const EMOTIONS: EmotionOption[] = [
   {
     id: "baddie",
-    label: "Baddie",
+    label: "Confident",
     emoji: "💅",
-    description: "Snatched fox-eye gaze & confident Bratz pout",
+    description: "Snatched confident gaze & signature expression",
   },
   {
     id: "happy",
-    label: "Sweet",
+    label: "Happy",
     emoji: "✨",
-    description: "Sparkling lifted eyes & glossy smile",
+    description: "Sparkling lifted eyes & warm smile",
   },
   {
     id: "flirty",
     label: "Flirty",
     emoji: "😉",
-    description: "Playful wink & cheeky glam smirk",
+    description: "Playful wink & cheeky smirk",
   },
   {
     id: "dreamy",
     label: "Dreamy",
     emoji: "☁️",
-    description: "Soft ethereal gaze & relaxed doll pout",
+    description: "Soft relaxed gaze & chill expression",
   },
   {
     id: "surprised",
     label: "Shook",
     emoji: "😮",
-    description: "Wide sparkling eyes & cute O-pout",
+    description: "Wide sparkling eyes & surprised O-mouth",
   },
   {
     id: "unbothered",
     label: "Unbothered",
     emoji: "🕶️",
-    description: "Cool-girl half-lidded stare & chic neutral pout",
+    description: "Cool half-lidded stare & composed look",
   },
 ];
 
@@ -212,43 +240,64 @@ export const HAIRSTYLES: HairstyleOption[] = [
     id: "twin-braids",
     label: "Twin Braids",
     length: "Long",
+    styleTag: "Femme",
     description: "Sleek center-parted twin braids with glossy tendrils",
   },
   {
     id: "flipped-blowout",
     label: "Flipped Blowout",
     length: "Long",
+    styleTag: "Femme",
     description: "90s Bratz voluminous glossy hair with dramatic flipped ends",
   },
   {
     id: "hime-bangs",
     label: "Blunt Hime Cut",
     length: "Long",
+    styleTag: "Femme",
     description: "Glass-shine blunt bangs with cheek-framing hime locks",
   },
   {
     id: "sleek-clips",
     label: "Sleek + Gold Clips",
     length: "Long",
+    styleTag: "Femme",
     description: "Ultra-long silky straight glass hair with Y2K gold snap clips",
   },
   {
     id: "high-bun-tendrils",
     label: "High Bun & Tendrils",
     length: "Short",
-    description: "Sculpted high swirl top bun with wavy face-framing strands",
+    styleTag: "Femme",
+    description: "Sculpted high swirl top bun with wispy face-framing strands",
   },
   {
-    id: "curtain-crop",
-    label: "Curtain Crop",
+    id: "locs-cap",
+    label: "Locs + Street Cap",
     length: "Short",
-    description: "Stylish middle-parted short layered crop with volume",
+    styleTag: "Masc",
+    description: "Textured freeform locs peeking under an olive streetwear cap",
   },
   {
-    id: "modern-fade",
-    label: "Modern Fade",
+    id: "rebel-quiff",
+    label: "Rebel Comb-Over",
     length: "Short",
-    description: "Clean sculpted short taper fade with soft crown texture",
+    styleTag: "Masc",
+    description: "New-age James Dean side-part sweep with effortless front volume",
+  },
+  {
+    id: "dread-fringe",
+    label: "Dreadlock Fringe",
+    length: "Short",
+    styleTag: "Masc",
+    description: "Cascading textured locs draped forward across the brow & sides",
+  },
+  {
+    id: "liberty-spikes",
+    label: "Liberty Spikes",
+    length: "Short",
+    styleTag: "Masc",
+    description: "Iconic bold rockstar punk spikes fanning dramatically outward",
   },
 ];
 
@@ -256,17 +305,25 @@ export const OUTFITS: OutfitOption[] = [
   {
     id: "chrome-street",
     label: "Chrome Street",
+    maleLabel: "Tactical Streetwear",
     tagline: "Iridescent Puffer + Wide Denim",
+    maleTagline: "Oversized Black Tee + Camo Vest & Cargo",
     description:
       "Metallic chrome puffer vest layered over a sleek black top, oversized dark wide-leg pants, and chunky platform boots.",
+    maleDescription:
+      "Boxy heavyweight black tee layered with an olive camo tactical utility vest, baggy camo cargo pants, and chunky street kicks.",
     accent: "#B8D4E8",
   },
   {
     id: "gallery-luxe",
     label: "Gallery Luxe",
+    maleLabel: "Varsity Street",
     tagline: "Puffy Cream Bomber + Streetwear",
+    maleTagline: "Heavyweight Bomber + Tech Cargo",
     description:
       "Glossy inflatable cream-white jacket with lilac chrome accents, tailored wide trousers, and futuristic sneakers.",
+    maleDescription:
+      "Broad athletic cream & charcoal varsity bomber layered over a dark crewneck tee, relaxed slate cargo pants, and high-top sneakers.",
     accent: "#DDD6F3",
   },
 ];
@@ -283,6 +340,7 @@ export const DEFAULT_PERSONAS: Persona[] = [
     hairColor: "#A8E62E",
     outfit: "chrome-street",
     emotion: "baddie",
+    facialHair: "none",
     makeup: {
       lipColor: "#E67996",
       blushColor: "#E86F82",
@@ -303,6 +361,7 @@ export const DEFAULT_PERSONAS: Persona[] = [
     hairColor: "#3B251D",
     outfit: "gallery-luxe",
     emotion: "baddie",
+    facialHair: "none",
     makeup: {
       lipColor: "#D69A8C",
       blushColor: "#EE8A6C",
@@ -323,6 +382,7 @@ export const DEFAULT_PERSONAS: Persona[] = [
     hairColor: "#141418",
     outfit: "chrome-street",
     emotion: "unbothered",
+    facialHair: "none",
     makeup: {
       lipColor: "#7A1F40",
       blushColor: "#C74C78",
@@ -335,14 +395,15 @@ export const DEFAULT_PERSONAS: Persona[] = [
   {
     id: "persona-kairo",
     name: "Kairo",
-    vibe: "Gallery Architect",
+    vibe: "Streetwear Creative",
     bodyType: "male",
-    skinTone: "#B57854",
-    eyeColor: "#74B4DE",
-    hairstyle: "curtain-crop",
+    skinTone: "#945B3E",
+    eyeColor: "#3B2214",
+    hairstyle: "locs-cap",
     hairColor: "#141418",
-    outfit: "gallery-luxe",
-    emotion: "unbothered",
+    outfit: "chrome-street",
+    emotion: "baddie",
+    facialHair: "mustache-goatee",
     makeup: { ...DEFAULT_MAKEUP_MALE },
     createdAt: 1700000004000,
   },
@@ -419,17 +480,27 @@ export const WORLD_ZONES: WorldZone[] = [
   },
 ];
 
-const STORAGE_KEY = "persona_world_saved_personas_v2";
-const ACTIVE_ID_KEY = "persona_world_active_persona_v2";
+const STORAGE_KEY = "persona_world_saved_personas_v3";
+const ACTIVE_ID_KEY = "persona_world_active_persona_v3";
 
 function normalizePersona(raw: Partial<Persona>, idx: number): Persona {
   const bodyType: BodyType = raw.bodyType === "male" ? "male" : "female";
   const validHairIds = new Set(HAIRSTYLES.map((h) => h.id));
+  const legacyHairMap: Record<string, HairstyleId> = {
+    "short-locs": "dread-fringe",
+    "high-top-fade": "rebel-quiff",
+    "modern-fade": "rebel-quiff",
+    "cornrows-fade": "rebel-quiff",
+    "curtain-crop": "rebel-quiff",
+  };
+  const rawHair = raw.hairstyle as string | undefined;
   const hairstyle: HairstyleId =
-    raw.hairstyle && validHairIds.has(raw.hairstyle)
-      ? raw.hairstyle
+    rawHair && validHairIds.has(rawHair as HairstyleId)
+      ? (rawHair as HairstyleId)
+      : rawHair && legacyHairMap[rawHair]
+      ? legacyHairMap[rawHair]
       : bodyType === "male"
-      ? "curtain-crop"
+      ? "locs-cap"
       : "flipped-blowout";
   const defaultMakeup =
     bodyType === "female" ? DEFAULT_MAKEUP_FEMALE : DEFAULT_MAKEUP_MALE;
@@ -445,6 +516,7 @@ function normalizePersona(raw: Partial<Persona>, idx: number): Persona {
     hairColor: raw.hairColor || "#3B251D",
     outfit: raw.outfit === "gallery-luxe" ? "gallery-luxe" : "chrome-street",
     emotion: raw.emotion || "baddie",
+    facialHair: raw.facialHair || (bodyType === "male" ? "mustache-goatee" : "none"),
     makeup: {
       lipColor: raw.makeup?.lipColor || defaultMakeup.lipColor,
       blushColor: raw.makeup?.blushColor || defaultMakeup.blushColor,
@@ -508,6 +580,7 @@ export function createBlankPersona(count: number): Persona {
     hairColor: "#3B251D",
     outfit: "chrome-street",
     emotion: "baddie",
+    facialHair: "none",
     makeup: { ...DEFAULT_MAKEUP_FEMALE },
     createdAt: Date.now(),
   };

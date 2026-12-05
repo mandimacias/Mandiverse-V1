@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { BodyType, EmotionId, MakeupConfig } from "./avatar-personas";
+import { BodyType, EmotionId, FacialHairId, MakeupConfig } from "./avatar-personas";
 
 function shiftColor(hex: string, amount: number): string {
   const c = new THREE.Color(hex);
@@ -23,14 +23,15 @@ export interface FaceTextureParams {
   eyeColor: string;
   hairColor: string;
   emotion: EmotionId;
+  facialHair: FacialHairId;
   makeup: MakeupConfig;
   blinkPhase: 0 | 0.5 | 1; // 0 = open, 0.5 = half-blink, 1 = closed
 }
 
 /**
- * Draws a crisp 2D-illustrated Bratz / Y2K doll face onto a 2048x1024 (exact 2:1)
- * equirectangular CanvasTexture so pixels map 1:1 onto the round petite 3D head
- * with ZERO stretching, supporting all 6 emotions, full makeup, and smooth blinking!
+ * Draws a crisp 2D-illustrated Bratz / Y2K doll face (Female) or sleek Pixar-streetwear
+ * masculine face (Male, with optional facial hair!) onto a 2048x1024 (exact 2:1)
+ * equirectangular CanvasTexture so pixels map 1:1 with ZERO stretching.
  */
 export function create2DFaceTexture(
   params: FaceTextureParams
@@ -41,6 +42,7 @@ export function create2DFaceTexture(
     eyeColor,
     hairColor,
     emotion,
+    facialHair,
     makeup,
     blinkPhase,
   } = params;
@@ -98,31 +100,49 @@ export function create2DFaceTexture(
   ctx.scale(faceScale, faceScale);
   ctx.translate(-cx, -cy);
 
-  // Subtle soft cheek/jaw beauty framing
+  // Subtle facial structure contour
   if (isFemale) {
     const contour = shiftColor(skinTone, -0.11);
     drawSoftOval(cx - 210, cy + 95, 58, 95, contour, 0.2);
     drawSoftOval(cx + 210, cy + 95, 58, 95, contour, 0.2);
+  } else {
+    // Stronger masculine cheekbone & jaw shadow (Pixar-streetwear look)
+    const jawShade = shiftColor(skinTone, -0.14);
+    drawSoftOval(cx - 175, cy + 88, 52, 82, jawShade, 0.24);
+    drawSoftOval(cx + 175, cy + 88, 52, 82, jawShade, 0.24);
+    drawSoftOval(cx, cy + 165, 110, 34, jawShade, 0.16);
   }
 
-  // 2. Custom Blush (High doll cheeks + cute across-the-nose flush!)
-  const intensityMap = {
-    soft: isFemale ? 0.34 : 0.14,
-    doll: isFemale ? 0.56 : 0.26,
-    editorial: isFemale ? 0.78 : 0.4,
-  };
-  const blushAlpha = intensityMap[makeup.blushIntensity] ?? 0.52;
-  const blendedBlush = mixHex(skinTone, makeup.blushColor, 0.76);
+  // 2. Custom Blush (High doll cheeks on Female; subtle or none on Male!)
+  if (isFemale) {
+    const intensityMap = {
+      soft: 0.34,
+      doll: 0.56,
+      editorial: 0.78,
+    };
+    const blushAlpha = intensityMap[makeup.blushIntensity] ?? 0.52;
+    const blendedBlush = mixHex(skinTone, makeup.blushColor, 0.76);
 
-  drawSoftOval(cx - 122, cy + 52, 72, 46, blendedBlush, blushAlpha);
-  drawSoftOval(cx + 122, cy + 52, 72, 46, blendedBlush, blushAlpha);
-  drawSoftOval(cx, cy + 36, 46, 22, blendedBlush, blushAlpha * 0.58);
+    drawSoftOval(cx - 122, cy + 52, 72, 46, blendedBlush, blushAlpha);
+    drawSoftOval(cx + 122, cy + 52, 72, 46, blendedBlush, blushAlpha);
+    drawSoftOval(cx, cy + 36, 46, 22, blendedBlush, blushAlpha * 0.58);
+  } else if (makeup.blushIntensity !== "soft") {
+    const blushAlpha = makeup.blushIntensity === "editorial" ? 0.28 : 0.14;
+    const blendedBlush = mixHex(skinTone, makeup.blushColor, 0.55);
+    drawSoftOval(cx - 118, cy + 54, 58, 36, blendedBlush, blushAlpha);
+    drawSoftOval(cx + 118, cy + 54, 58, 36, blendedBlush, blushAlpha);
+  }
 
-  // Dewy 2D glass-skin highlights on cheekbones & forehead
-  const hiColor = shiftColor(skinTone, 0.25);
-  drawSoftOval(cx - 118, cy + 34, 34, 16, hiColor, isFemale ? 0.48 : 0.2);
-  drawSoftOval(cx + 118, cy + 34, 34, 16, hiColor, isFemale ? 0.48 : 0.2);
-  drawSoftOval(cx, cy - 115, 68, 32, hiColor, 0.24);
+  // Dewy 2D highlights (subtle natural light on Male, glass-skin glow on Female)
+  const hiColor = shiftColor(skinTone, 0.24);
+  if (isFemale) {
+    drawSoftOval(cx - 118, cy + 34, 34, 16, hiColor, 0.48);
+    drawSoftOval(cx + 118, cy + 34, 34, 16, hiColor, 0.48);
+    drawSoftOval(cx, cy - 115, 68, 32, hiColor, 0.24);
+  } else {
+    drawSoftOval(cx, cy - 112, 74, 30, hiColor, 0.18);
+    drawSoftOval(cx, cy + 18, 16, 40, hiColor, 0.18); // Clean masculine nose bridge light
+  }
 
   // 3. Optional Freckles or Beauty Mark
   if (makeup.faceDetail === "freckles") {
@@ -531,75 +551,105 @@ export function create2DFaceTexture(
     ctx.translate(bx, by);
     ctx.scale(side, 1);
 
-    const thick = isFemale ? 11 : 15;
-    const grad = ctx.createLinearGradient(-58, 0, 70, 0);
-    grad.addColorStop(0, "rgba(0,0,0,0)");
-    grad.addColorStop(0.18, browColor);
-    grad.addColorStop(0.85, browColor);
-    grad.addColorStop(1, shiftColor(browColor, -0.15));
-
+    const thick = isFemale ? 11 : 19;
     ctx.fillStyle = browColor;
-    ctx.globalAlpha = 0.88;
+    ctx.globalAlpha = isFemale ? 0.88 : 0.94;
     ctx.beginPath();
-    ctx.moveTo(-58, innerY);
-    ctx.quadraticCurveTo(4, peakY - thick * 0.6, 68, outerY);
-    ctx.quadraticCurveTo(6, peakY + thick * 0.72, -56, innerY + thick);
+    if (isFemale) {
+      ctx.moveTo(-58, innerY);
+      ctx.quadraticCurveTo(4, peakY - thick * 0.6, 68, outerY);
+      ctx.quadraticCurveTo(6, peakY + thick * 0.72, -56, innerY + thick);
+    } else {
+      // Bold, squared-inner, strong masculine eyebrows (like reference image!)
+      const mPeak = peakY * 0.55;
+      const mOut = outerY * 0.5 + 2;
+      ctx.moveTo(-54, innerY - 6);
+      ctx.quadraticCurveTo(6, mPeak - thick * 0.55, 62, mOut - 4);
+      ctx.lineTo(66, mOut + 4);
+      ctx.quadraticCurveTo(6, mPeak + thick * 0.62, -52, innerY + thick - 4);
+    }
     ctx.closePath();
     ctx.fill();
 
     // Subtle soft brow highlight beneath arch
-    ctx.globalAlpha = 0.35;
-    drawSoftOval(16, peakY + 18, 28, 8, hiColor, isFemale ? 0.5 : 0.15);
-    void grad;
+    if (isFemale) {
+      ctx.globalAlpha = 0.35;
+      drawSoftOval(16, peakY + 18, 28, 8, hiColor, 0.5);
+    }
     ctx.restore();
   };
 
   draw2DBrow(-1);
   draw2DBrow(1);
 
-  // 7. Cute Petite 2D Button Nose (Ref Images 1, 3, 5!)
+  // 7. 2D Nose (Cute Button Nose on Female; Broader Sculpted Masculine Nose on Male!)
   const noseY = cy + 38;
   const noseShadow = shiftColor(skinTone, -0.22);
-  // Tiny soft curve beneath button nose tip
   ctx.save();
-  ctx.strokeStyle = noseShadow;
-  ctx.globalAlpha = 0.65;
-  ctx.lineWidth = isFemale ? 3.2 : 4.2;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.arc(cx, noseY - 2, isFemale ? 13 : 16, Math.PI * 0.22, Math.PI * 0.78);
-  ctx.stroke();
+  if (isFemale) {
+    ctx.strokeStyle = noseShadow;
+    ctx.globalAlpha = 0.65;
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(cx, noseY - 2, 13, Math.PI * 0.22, Math.PI * 0.78);
+    ctx.stroke();
 
-  // Delicate tiny nostrils
-  ctx.fillStyle = shiftColor(skinTone, -0.34);
-  ctx.globalAlpha = 0.55;
-  ctx.beginPath();
-  ctx.ellipse(cx - (isFemale ? 12 : 15), noseY + 4, 4.2, 2.4, 0.25, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(cx + (isFemale ? 12 : 15), noseY + 4, 4.2, 2.4, -0.25, 0, Math.PI * 2);
-  ctx.fill();
+    ctx.fillStyle = shiftColor(skinTone, -0.34);
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    ctx.ellipse(cx - 12, noseY + 4, 4.2, 2.4, 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(cx + 12, noseY + 4, 4.2, 2.4, -0.25, 0, Math.PI * 2);
+    ctx.fill();
 
-  // Crisp glossy dewy nose button highlight dot!
-  drawSoftOval(cx, noseY - 6, 11, 8, "#FFFFFF", isFemale ? 0.78 : 0.35);
+    drawSoftOval(cx, noseY - 6, 11, 8, "#FFFFFF", 0.78);
+  } else {
+    // Stronger masculine nose bridge shading & defined wings (like Pixar reference!)
+    drawSoftOval(cx - 18, noseY - 12, 9, 26, noseShadow, 0.28);
+    drawSoftOval(cx + 18, noseY - 12, 9, 26, noseShadow, 0.28);
+    drawSoftOval(cx, noseY + 8, 28, 12, noseShadow, 0.32);
+
+    ctx.strokeStyle = shiftColor(skinTone, -0.3);
+    ctx.globalAlpha = 0.72;
+    ctx.lineWidth = 4.4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(cx, noseY - 1, 20, Math.PI * 0.2, Math.PI * 0.8);
+    ctx.stroke();
+
+    // Nose wing curves & nostrils
+    ctx.fillStyle = shiftColor(skinTone, -0.38);
+    ctx.globalAlpha = 0.65;
+    ctx.beginPath();
+    ctx.ellipse(cx - 18, noseY + 6, 6.2, 3.2, 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(cx + 18, noseY + 6, 6.2, 3.2, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    drawSoftOval(cx, noseY - 4, 13, 9, hiColor, 0.42);
+  }
   ctx.restore();
 
-  // 8. Iconic 2D Glossy Plump Bratz Lips (Emotion-Aware + Custom Lip Color!)
+  // 8. 2D Lips (Glossy Plump Bratz Pout on Female; Natural Matte Masculine Lips on Male!)
   const lipY = cy + 98;
-  const lipColor = makeup.lipColor || "#E67996";
-  const lipLiner = shiftColor(lipColor, -0.24);
-  const lipLight = mixHex(lipColor, "#FFFFFF", 0.36);
-  const lipScale = isFemale ? 1.0 : 0.74;
+  const lipColor = isFemale
+    ? makeup.lipColor || "#E67996"
+    : mixHex(skinTone, makeup.lipColor || "#8B5849", 0.42);
+  const lipLiner = shiftColor(lipColor, isFemale ? -0.24 : -0.18);
+  const lipLight = mixHex(lipColor, "#FFFFFF", isFemale ? 0.36 : 0.14);
+  const lipScale = isFemale ? 1.0 : 0.9;
 
   ctx.save();
   ctx.translate(cx, lipY);
   ctx.scale(lipScale, lipScale);
 
-  // Soft shadow directly below lower lip for 3D pillowy depth on 2D art
-  drawSoftOval(0, 34, 42, 12, shiftColor(skinTone, -0.24), 0.42);
+  // Soft shadow below lower lip
+  drawSoftOval(0, 34, 42, 12, shiftColor(skinTone, -0.24), 0.38);
 
   if (emotion === "surprised") {
-    // Cute shocked glossy "O" pout!
     const oGrad = ctx.createRadialGradient(0, -4, 6, 0, 4, 34);
     oGrad.addColorStop(0, lipLight);
     oGrad.addColorStop(0.6, lipColor);
@@ -610,30 +660,30 @@ export function create2DFaceTexture(
     ctx.ellipse(0, 4, 28, 30, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Dark inner "O"
     ctx.fillStyle = "#2A0C16";
     ctx.beginPath();
     ctx.ellipse(0, 5, 13, 15, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Glossy shine arcs on the O-pout
-    ctx.fillStyle = "rgba(255,255,255,0.88)";
-    ctx.beginPath();
-    ctx.ellipse(-8, 17, 7, 3.2, 0.25, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(6, -12, 6, 2.6, -0.2, 0, Math.PI * 2);
-    ctx.fill();
+    if (isFemale) {
+      ctx.fillStyle = "rgba(255,255,255,0.88)";
+      ctx.beginPath();
+      ctx.ellipse(-8, 17, 7, 3.2, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(6, -12, 6, 2.6, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
   } else {
     const isSmile = emotion === "happy";
     const isSmirk = emotion === "flirty";
     const isDreamy = emotion === "dreamy";
-    const w = isSmile ? 68 : 54;
-    const liftL = isSmile ? -14 : 0;
-    const liftR = isSmile ? -14 : isSmirk ? -16 : 0;
-    const lowerDrop = isSmile ? 32 : isDreamy ? 30 : 27;
+    const w = isSmile ? 68 : isFemale ? 54 : 58;
+    const liftL = isSmile ? -14 : isFemale ? 0 : -4;
+    const liftR = isSmile ? -14 : isSmirk ? -16 : isFemale ? 0 : -4;
+    const lowerDrop = isSmile ? 32 : isFemale ? (isDreamy ? 30 : 27) : 21;
 
-    // Upper Lip Silhouette with Iconic Cupid's Bow!
+    // Upper Lip
     const upperGrad = ctx.createLinearGradient(0, -24, 0, 6);
     upperGrad.addColorStop(0, lipLiner);
     upperGrad.addColorStop(0.45, lipColor);
@@ -642,13 +692,19 @@ export function create2DFaceTexture(
     ctx.fillStyle = upperGrad;
     ctx.beginPath();
     ctx.moveTo(-w, liftL);
-    ctx.bezierCurveTo(-w * 0.55, -24, -18, -28, 0, -14); // Left Cupid peak -> center V dip
-    ctx.bezierCurveTo(18, -28, w * 0.55, -24, w, liftR); // Right Cupid peak -> right corner
+    if (isFemale) {
+      ctx.bezierCurveTo(-w * 0.55, -24, -18, -28, 0, -14);
+      ctx.bezierCurveTo(18, -28, w * 0.55, -24, w, liftR);
+    } else {
+      // Natural flatter masculine upper lip
+      ctx.bezierCurveTo(-w * 0.5, -15, -14, -15, 0, -10);
+      ctx.bezierCurveTo(14, -15, w * 0.5, -15, w, liftR);
+    }
     ctx.quadraticCurveTo(0, isSmile ? 2 : 5, -w, liftL);
     ctx.closePath();
     ctx.fill();
 
-    // Lush Pillowy Lower Lip Silhouette
+    // Lower Lip
     const lowerGrad = ctx.createLinearGradient(0, 0, 0, lowerDrop + 4);
     lowerGrad.addColorStop(0, shiftColor(lipColor, -0.1));
     lowerGrad.addColorStop(0.45, lipColor);
@@ -663,12 +719,13 @@ export function create2DFaceTexture(
     ctx.closePath();
     ctx.fill();
 
-    // Subtle crisp Bratz lip liner contour
-    ctx.strokeStyle = lipLiner;
-    ctx.globalAlpha = 0.55;
-    ctx.lineWidth = 2.4;
-    ctx.stroke();
-    ctx.globalAlpha = 1;
+    if (isFemale) {
+      ctx.strokeStyle = lipLiner;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
 
     // Mouth parting / Pearly smile teeth!
     if (isSmile) {
@@ -681,18 +738,16 @@ export function create2DFaceTexture(
       ctx.fill();
     } else {
       ctx.strokeStyle = shiftColor(lipColor, -0.42);
-      ctx.lineWidth = isDreamy ? 5.2 : 3.4;
+      ctx.lineWidth = isDreamy ? 5.2 : 3.8;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(-w * 0.9, liftL + 1);
-      ctx.quadraticCurveTo(0, isDreamy ? 5 : 4, w * 0.9, liftR + 1);
+      ctx.moveTo(-w * 0.92, liftL + 1);
+      ctx.quadraticCurveTo(0, isDreamy ? 5 : 4, w * 0.92, liftR + 1);
       ctx.stroke();
     }
 
-    // Ultra-Glossy Liquid Lip Shine Highlights! (Ref Images 1, 3, 5!)
     if (isFemale) {
       ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
-      // Pillowy lower lip specular shine
       ctx.beginPath();
       ctx.ellipse(-12, lowerDrop * 0.56, 13, 4.8, -0.1, 0, Math.PI * 2);
       ctx.fill();
@@ -702,7 +757,6 @@ export function create2DFaceTexture(
       ctx.ellipse(14, lowerDrop * 0.54, 7.5, 3.6, 0.12, 0, Math.PI * 2);
       ctx.fill();
 
-      // Cupid's bow lip gloss gleam
       ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
       ctx.beginPath();
       ctx.ellipse(-14, -14, 7, 2.6, -0.25, 0, Math.PI * 2);
@@ -714,6 +768,101 @@ export function create2DFaceTexture(
   }
 
   ctx.restore(); // End lip transform
+
+  // 9. Facial Hair Layer (5 O'Clock Shadow, Mustache, Mustache + Goatee, Short Beard!)
+  if (facialHair && facialHair !== "none") {
+    const fhColor = mixHex(hairColor, "#181210", 0.52);
+    ctx.save();
+
+    const drawStubbleDots = (
+      areaX: number,
+      areaY: number,
+      rx: number,
+      ry: number,
+      count: number,
+      alpha: number
+    ) => {
+      ctx.fillStyle = fhColor;
+      for (let i = 0; i < count; i++) {
+        const a = ((i * 2.39996) % (Math.PI * 2));
+        const r = Math.sqrt((i + 0.5) / count);
+        const px = areaX + Math.cos(a) * rx * r;
+        const py = areaY + Math.sin(a) * ry * r;
+        ctx.globalAlpha = alpha * (0.55 + (i % 3) * 0.2);
+        ctx.beginPath();
+        ctx.arc(px, py, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+
+    const drawMustache = (thickness = 1.0) => {
+      ctx.fillStyle = fhColor;
+      ctx.globalAlpha = 0.94;
+      // Sleek curved Pixar-streetwear mustache framing upper lip (exact match to reference!)
+      ctx.beginPath();
+      ctx.moveTo(cx, lipY - 24);
+      ctx.bezierCurveTo(cx - 24, lipY - 26 - 4 * thickness, cx - 56, lipY - 12, cx - 64, lipY - 1);
+      ctx.quadraticCurveTo(cx - 46, lipY - 2, cx - 32, lipY - 11 + 2 * thickness);
+      ctx.quadraticCurveTo(cx - 12, lipY - 16 + 3 * thickness, cx, lipY - 12 + 2 * thickness);
+      ctx.quadraticCurveTo(cx + 12, lipY - 16 + 3 * thickness, cx + 32, lipY - 11 + 2 * thickness);
+      ctx.quadraticCurveTo(cx + 46, lipY - 2, cx + 64, lipY - 1);
+      ctx.bezierCurveTo(cx + 56, lipY - 12, cx + 24, lipY - 26 - 4 * thickness, cx, lipY - 24);
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    if (facialHair === "stubble") {
+      // Soft 5 O'Clock Shadow along jaw, chin & upper lip
+      drawSoftOval(cx, lipY + 46, 128, 64, fhColor, 0.24);
+      drawSoftOval(cx - 116, lipY + 14, 52, 62, fhColor, 0.2);
+      drawSoftOval(cx + 116, lipY + 14, 52, 62, fhColor, 0.2);
+      drawSoftOval(cx, lipY - 18, 56, 14, fhColor, 0.22);
+      drawStubbleDots(cx, lipY + 50, 118, 48, 220, 0.32);
+      drawStubbleDots(cx, lipY - 18, 50, 10, 48, 0.34);
+    } else if (facialHair === "mustache") {
+      drawMustache(1.0);
+    } else if (facialHair === "mustache-goatee") {
+      // Exact match to reference photo: sculpted mustache + clean chin goatee!
+      drawMustache(1.05);
+
+      // Subtle soul patch under lower lip
+      ctx.fillStyle = fhColor;
+      ctx.globalAlpha = 0.78;
+      ctx.beginPath();
+      ctx.ellipse(cx, lipY + 30, 12, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sculpted rounded chin goatee patch
+      ctx.globalAlpha = 0.94;
+      ctx.beginPath();
+      ctx.moveTo(cx - 46, lipY + 48);
+      ctx.quadraticCurveTo(cx, lipY + 38, cx + 46, lipY + 48);
+      ctx.bezierCurveTo(cx + 52, lipY + 78, cx + 24, lipY + 90, cx, lipY + 90);
+      ctx.bezierCurveTo(cx - 24, lipY + 90, cx - 52, lipY + 78, cx - 46, lipY + 48);
+      ctx.closePath();
+      ctx.fill();
+    } else if (facialHair === "full-beard") {
+      // Groomed short streetwear beard wrapping cleanly along jawline + mustache!
+      drawSoftOval(cx, lipY + 52, 138, 70, fhColor, 0.32);
+      ctx.fillStyle = fhColor;
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(cx - 165, cy + 28);
+      ctx.quadraticCurveTo(cx - 150, lipY + 34, cx - 72, lipY + 42);
+      ctx.quadraticCurveTo(cx, lipY + 32, cx + 72, lipY + 42);
+      ctx.quadraticCurveTo(cx + 150, lipY + 34, cx + 165, cy + 28);
+      ctx.bezierCurveTo(cx + 178, lipY + 66, cx + 108, lipY + 114, cx, lipY + 116);
+      ctx.bezierCurveTo(cx - 108, lipY + 114, cx - 178, lipY + 66, cx - 165, cy + 28);
+      ctx.closePath();
+      ctx.fill();
+
+      drawMustache(1.15);
+      drawStubbleDots(cx, lipY + 38, 135, 58, 160, 0.35);
+    }
+
+    ctx.restore();
+  }
+
   ctx.restore(); // End faceScale transform
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -819,6 +968,64 @@ export function createDenimTexture(): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+/**
+ * Generates an olive & charcoal streetwear camo texture for the male tactical vest & cargo pants.
+ */
+export function createCamoTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d")!;
+
+  ctx.fillStyle = "#56643F"; // Base olive sage
+  ctx.fillRect(0, 0, 256, 256);
+
+  const blobs: [number, number, number, number, number, string][] = [
+    [40, 42, 48, 28, 0.3, "#3A462B"],
+    [140, 30, 56, 32, -0.4, "#7B875B"],
+    [215, 70, 46, 36, 0.5, "#23281E"],
+    [82, 118, 62, 34, -0.2, "#8E8764"],
+    [188, 148, 52, 30, 0.4, "#3A462B"],
+    [32, 185, 58, 34, -0.3, "#23281E"],
+    [130, 210, 64, 34, 0.25, "#3A462B"],
+    [225, 224, 52, 32, -0.35, "#7B875B"],
+    [155, 96, 38, 24, 0.6, "#23281E"],
+    [22, 112, 36, 24, -0.5, "#7B875B"],
+    [210, 14, 40, 24, 0.2, "#8E8764"],
+    [102, 168, 44, 24, -0.25, "#7B875B"],
+  ];
+
+  blobs.forEach(([x, y, rx, ry, rot, color]) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+
+  // Subtle woven ripstop fabric crosshatch
+  ctx.strokeStyle = "rgba(0,0,0,0.06)";
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 256; i += 8) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, 256);
+    ctx.moveTo(0, i);
+    ctx.lineTo(256, i);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
   return tex;
 }
 

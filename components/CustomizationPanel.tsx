@@ -1,13 +1,17 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   BLUSH_COLORS,
   BlushIntensity,
+  BodyType,
+  DEFAULT_MAKEUP_FEMALE,
+  DEFAULT_MAKEUP_MALE,
   EMOTIONS,
   EYE_COLORS,
   EYESHADOW_COLORS,
   FaceDetailId,
+  FACIAL_HAIR_OPTIONS,
   HAIR_COLORS,
   HAIRSTYLES,
   LIP_COLORS,
@@ -55,6 +59,7 @@ export default function CustomizationPanel({
   onFocusCamera,
 }: CustomizationPanelProps) {
   const [activeTab, setActiveTab] = useState<TabId>("identity");
+  const isMale = draft.bodyType === "male";
 
   const tabs: {
     id: TabId;
@@ -64,14 +69,52 @@ export default function CustomizationPanel({
   }[] = [
     { id: "identity", label: "Vibe", icon: <User className="h-3.5 w-3.5" />, cam: "full" },
     { id: "face", label: "Face", icon: <Eye className="h-3.5 w-3.5" />, cam: "face" },
-    { id: "makeup", label: "Makeup", icon: <Sparkles className="h-3.5 w-3.5" />, cam: "face" },
+    {
+      id: "makeup",
+      label: isMale ? "Groom" : "Makeup",
+      icon: <Sparkles className="h-3.5 w-3.5" />,
+      cam: "face",
+    },
     { id: "hair", label: "Hair", icon: <Scissors className="h-3.5 w-3.5" />, cam: "face" },
     { id: "outfit", label: "Outfit", icon: <Shirt className="h-3.5 w-3.5" />, cam: "full" },
   ];
 
+  const sortedHairstyles = useMemo(() => {
+    return [...HAIRSTYLES].sort((a, b) => {
+      const score = (tag: "Femme" | "Masc") => {
+        if (isMale) return tag === "Masc" ? 0 : 1;
+        return tag === "Femme" ? 0 : 1;
+      };
+      return score(a.styleTag) - score(b.styleTag);
+    });
+  }, [isMale]);
+
   const handleTabClick = (tab: (typeof tabs)[number]) => {
     setActiveTab(tab.id);
     onFocusCamera(tab.cam);
+  };
+
+  const handleBodyTypeSwitch = (nextType: BodyType) => {
+    if (nextType === draft.bodyType) return;
+    const currentHairMeta = HAIRSTYLES.find((h) => h.id === draft.hairstyle);
+
+    if (nextType === "male") {
+      const needsMascHair = currentHairMeta?.styleTag === "Femme";
+      onChange({
+        bodyType: "male",
+        hairstyle: needsMascHair ? "locs-cap" : draft.hairstyle,
+        facialHair: draft.facialHair === "none" ? "mustache-goatee" : draft.facialHair,
+        makeup: { ...DEFAULT_MAKEUP_MALE },
+      });
+    } else {
+      const needsFemmeHair = currentHairMeta?.styleTag === "Masc";
+      onChange({
+        bodyType: "female",
+        hairstyle: needsFemmeHair ? "flipped-blowout" : draft.hairstyle,
+        facialHair: "none",
+        makeup: { ...DEFAULT_MAKEUP_FEMALE },
+      });
+    }
   };
 
   const patchMakeup = (patch: Partial<MakeupConfig>) => {
@@ -106,7 +149,7 @@ export default function CustomizationPanel({
         </button>
       </div>
 
-      {/* Category Tabs (5 tabs including Makeup!) */}
+      {/* Category Tabs */}
       <div className="mb-4 grid grid-cols-5 gap-1 rounded-2xl bg-zinc-900/5 p-1">
         {tabs.map((tab) => {
           const active = activeTab === tab.id;
@@ -142,7 +185,7 @@ export default function CustomizationPanel({
                   maxLength={22}
                   value={draft.name}
                   onChange={(e) => onChange({ name: e.target.value })}
-                  placeholder="Nova, Mila..."
+                  placeholder="Nova, Kairo..."
                   className="w-full rounded-2xl border border-zinc-200 bg-white/90 px-3 py-2 text-xs font-bold text-zinc-900 outline-none transition focus:border-zinc-900"
                 />
               </div>
@@ -155,7 +198,7 @@ export default function CustomizationPanel({
                   maxLength={32}
                   value={draft.vibe}
                   onChange={(e) => onChange({ vibe: e.target.value })}
-                  placeholder="Y2K Chrome Muse"
+                  placeholder="Streetwear Creative"
                   className="w-full rounded-2xl border border-zinc-200 bg-white/90 px-3 py-2 text-xs text-zinc-800 outline-none transition focus:border-zinc-900"
                 />
               </div>
@@ -163,7 +206,7 @@ export default function CustomizationPanel({
 
             <div className="space-y-1.5">
               <label className="text-[11px] font-semibold text-zinc-600">
-                Body Type
+                Icon Style
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {(["female", "male"] as const).map((type) => {
@@ -172,7 +215,7 @@ export default function CustomizationPanel({
                     <button
                       key={type}
                       type="button"
-                      onClick={() => onChange({ bodyType: type })}
+                      onClick={() => handleBodyTypeSwitch(type)}
                       className={`flex items-center justify-between rounded-2xl border px-3.5 py-2.5 text-left transition ${
                         selected
                           ? "border-zinc-900 bg-zinc-900 text-white shadow-md"
@@ -180,7 +223,9 @@ export default function CustomizationPanel({
                       }`}
                     >
                       <div>
-                        <div className="text-xs font-bold capitalize">{type}</div>
+                        <div className="text-xs font-bold">
+                          {type === "female" ? "Femme Icon" : "Masc Icon"}
+                        </div>
                         <div
                           className={`text-[10px] ${
                             selected ? "text-zinc-300" : "text-zinc-500"
@@ -188,7 +233,7 @@ export default function CustomizationPanel({
                         >
                           {type === "female"
                             ? "Bratz doll glam"
-                            : "Broad athletic"}
+                            : "Streetwear edge"}
                         </div>
                       </div>
                       {selected && <Check className="h-3.5 w-3.5 shrink-0" />}
@@ -333,7 +378,35 @@ export default function CustomizationPanel({
               </div>
             </div>
 
-            {/* Quick Expression Picker also accessible right in Face tab */}
+            {/* Facial Hair quick selector right in Face tab for Male personas! */}
+            {isMale && (
+              <div className="space-y-2">
+                <span className="text-xs font-semibold text-zinc-700">
+                  Facial Hair (Mustache / Shadow / Beard)
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {FACIAL_HAIR_OPTIONS.map((fh) => {
+                    const selected = draft.facialHair === fh.id;
+                    return (
+                      <button
+                        key={fh.id}
+                        type="button"
+                        onClick={() => onChange({ facialHair: fh.id })}
+                        className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+                          selected
+                            ? "border-zinc-900 bg-zinc-900 text-white"
+                            : "border-zinc-200 bg-white/85 text-zinc-700 hover:border-zinc-300"
+                        }`}
+                      >
+                        {fh.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Quick Expression Picker */}
             <div className="space-y-2">
               <span className="text-xs font-semibold text-zinc-700">
                 Expression
@@ -364,11 +437,46 @@ export default function CustomizationPanel({
 
         {activeTab === "makeup" && (
           <>
+            {/* Facial Hair Section (Featured at top for Male; optional for all!) */}
+            {isMale && (
+              <div className="space-y-2 rounded-2xl border border-zinc-200/80 bg-white/70 p-3">
+                <span className="text-xs font-bold text-zinc-900">
+                  Facial Hair & Shadow
+                </span>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {FACIAL_HAIR_OPTIONS.map((fh) => {
+                    const selected = draft.facialHair === fh.id;
+                    return (
+                      <button
+                        key={fh.id}
+                        type="button"
+                        onClick={() => onChange({ facialHair: fh.id })}
+                        className={`rounded-xl border px-2.5 py-2 text-left transition ${
+                          selected
+                            ? "border-zinc-900 bg-zinc-900 text-white shadow-sm"
+                            : "border-zinc-200 bg-white/90 text-zinc-800 hover:border-zinc-300"
+                        }`}
+                      >
+                        <div className="text-[11px] font-bold">{fh.label}</div>
+                        <div
+                          className={`text-[9px] leading-tight ${
+                            selected ? "text-zinc-300" : "text-zinc-500"
+                          }`}
+                        >
+                          {fh.description}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Lip Gloss Color */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-zinc-700">
-                  Lip Gloss Color
+                  {isMale ? "Lip Tone" : "Lip Gloss Color"}
                 </span>
                 <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-600 hover:border-zinc-400">
                   <Palette className="h-3 w-3" />
@@ -400,7 +508,9 @@ export default function CustomizationPanel({
                         className="relative h-7 w-7 rounded-full border border-black/10 shadow-inner"
                         style={{ backgroundColor: lip.hex }}
                       >
-                        <span className="absolute top-1 left-1.5 h-1.5 w-2.5 rounded-full bg-white/55" />
+                        {!isMale && (
+                          <span className="absolute top-1 left-1.5 h-1.5 w-2.5 rounded-full bg-white/55" />
+                        )}
                       </span>
                       <span className="truncate text-[10px] font-medium text-zinc-600">
                         {lip.name.split(" ")[0]}
@@ -509,8 +619,8 @@ export default function CustomizationPanel({
               <div className="grid grid-cols-3 gap-1.5 pt-1">
                 {(
                   [
-                    { id: "soft", label: "Soft" },
-                    { id: "doll", label: "Doll Glam" },
+                    { id: "soft", label: isMale ? "Minimal" : "Soft" },
+                    { id: "doll", label: isMale ? "Subtle" : "Doll Glam" },
                     { id: "editorial", label: "Heavy" },
                   ] as { id: BlushIntensity; label: string }[]
                 ).map((lvl) => (
@@ -563,13 +673,15 @@ export default function CustomizationPanel({
 
         {activeTab === "hair" && (
           <>
-            {/* 7 Stylish Hairstyles */}
+            {/* 9 Curated Hairstyles (sorted with active Icon Style first!) */}
             <div className="space-y-2">
               <span className="text-xs font-semibold text-zinc-700">
-                Hairstyle (7 Stylish Options — Long & Short)
+                {isMale
+                  ? "Hairstyles (Masc Icon Cuts Featured First)"
+                  : "Hairstyles (Femme Icon Styles Featured First)"}
               </span>
               <div className="grid grid-cols-2 gap-2">
-                {HAIRSTYLES.map((style) => {
+                {sortedHairstyles.map((style) => {
                   const selected = draft.hairstyle === style.id;
                   return (
                     <button
@@ -587,12 +699,12 @@ export default function CustomizationPanel({
                           className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${
                             selected
                               ? "bg-white/20 text-white"
-                              : style.length === "Long"
-                              ? "bg-pink-100 text-pink-700"
-                              : "bg-sky-100 text-sky-700"
+                              : style.styleTag === "Masc"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-pink-100 text-pink-700"
                           }`}
                         >
-                          {style.length}
+                          {style.styleTag}
                         </span>
                         {selected && <Check className="h-3.5 w-3.5" />}
                       </div>
@@ -614,7 +726,7 @@ export default function CustomizationPanel({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-zinc-700">
-                  Hair Color
+                  Hair & Beard Color
                 </span>
                 <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-600 hover:border-zinc-400">
                   <Palette className="h-3 w-3" />
@@ -654,10 +766,15 @@ export default function CustomizationPanel({
         {activeTab === "outfit" && (
           <div className="space-y-3">
             <span className="text-xs font-semibold text-zinc-700">
-              Select Outfit (2 Curated Looks)
+              {isMale
+                ? "Select Masc Icon Outfit (2 Curated Looks)"
+                : "Select Femme Icon Outfit (2 Curated Looks)"}
             </span>
             {OUTFITS.map((outfit) => {
               const selected = draft.outfit === outfit.id;
+              const title = isMale ? outfit.maleLabel : outfit.label;
+              const tagline = isMale ? outfit.maleTagline : outfit.tagline;
+              const desc = isMale ? outfit.maleDescription : outfit.description;
               return (
                 <button
                   key={outfit.id}
@@ -673,9 +790,15 @@ export default function CustomizationPanel({
                     <div className="flex items-center gap-2">
                       <span
                         className="h-3.5 w-3.5 rounded-full border border-black/15"
-                        style={{ backgroundColor: outfit.accent }}
+                        style={{
+                          backgroundColor: isMale
+                            ? outfit.id === "chrome-street"
+                              ? "#6A784B"
+                              : "#434854"
+                            : outfit.accent,
+                        }}
                       />
-                      <span className="text-sm font-bold">{outfit.label}</span>
+                      <span className="text-sm font-bold">{title}</span>
                     </div>
                     {selected && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold">
@@ -688,14 +811,14 @@ export default function CustomizationPanel({
                       selected ? "text-lime-300" : "text-purple-600"
                     }`}
                   >
-                    {outfit.tagline}
+                    {tagline}
                   </p>
                   <p
                     className={`mt-1 text-xs leading-relaxed ${
                       selected ? "text-zinc-300" : "text-zinc-500"
                     }`}
                   >
-                    {outfit.description}
+                    {desc}
                   </p>
                 </button>
               );

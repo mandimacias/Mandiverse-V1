@@ -10,6 +10,9 @@ import {
   EMOTIONS,
   EYE_COLORS,
   EYESHADOW_COLORS,
+  FACIAL_HAIR_OPTIONS,
+  DEFAULT_MAKEUP_FEMALE,
+  DEFAULT_MAKEUP_MALE,
   HAIR_COLORS,
   HAIRSTYLES,
   LIP_COLORS,
@@ -90,6 +93,7 @@ export default function HomePage() {
       draft.hairColor !== savedActivePersona.hairColor ||
       draft.outfit !== savedActivePersona.outfit ||
       draft.emotion !== savedActivePersona.emotion ||
+      draft.facialHair !== savedActivePersona.facialHair ||
       draft.makeup.lipColor !== savedActivePersona.makeup.lipColor ||
       draft.makeup.blushColor !== savedActivePersona.makeup.blushColor ||
       draft.makeup.blushIntensity !== savedActivePersona.makeup.blushIntensity ||
@@ -184,24 +188,31 @@ export default function HomePage() {
   const handleRandomize = useCallback(() => {
     const pick = <T,>(arr: T[]): T =>
       arr[Math.floor(Math.random() * arr.length)];
-    const bodyType = Math.random() > 0.25 ? "female" : "male";
+    const bodyType = Math.random() > 0.35 ? "female" : "male";
+    const matchingHair = HAIRSTYLES.filter((h) =>
+      bodyType === "male" ? h.styleTag === "Masc" : h.styleTag === "Femme"
+    );
     setDraft((prev) => ({
       ...prev,
       bodyType,
       skinTone: pick(SKIN_TONES).hex,
       eyeColor: pick(EYE_COLORS).hex,
-      hairstyle: pick(HAIRSTYLES).id,
+      hairstyle: pick(matchingHair).id,
       hairColor: pick(HAIR_COLORS).hex,
       outfit: pick(OUTFITS).id,
       emotion: pick(EMOTIONS).id,
-      makeup: {
-        lipColor: pick(LIP_COLORS).hex,
-        blushColor: pick(BLUSH_COLORS).hex,
-        blushIntensity: pick(["soft", "doll", "editorial"] as const),
-        eyeshadowColor:
-          bodyType === "female" ? pick(EYESHADOW_COLORS).hex : "none",
-        faceDetail: pick(["none", "freckles", "beauty-mark"] as const),
-      },
+      facialHair: bodyType === "male" ? pick(FACIAL_HAIR_OPTIONS).id : "none",
+      makeup:
+        bodyType === "female"
+          ? {
+              ...DEFAULT_MAKEUP_FEMALE,
+              lipColor: pick(LIP_COLORS).hex,
+              blushColor: pick(BLUSH_COLORS).hex,
+              blushIntensity: pick(["soft", "doll", "editorial"] as const),
+              eyeshadowColor: pick(EYESHADOW_COLORS).hex,
+              faceDetail: pick(["none", "freckles", "beauty-mark"] as const),
+            }
+          : { ...DEFAULT_MAKEUP_MALE },
     }));
   }, []);
 

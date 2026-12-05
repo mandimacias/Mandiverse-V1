@@ -50,8 +50,12 @@ export default function PersonaDrawer({
           const isSelected = p.id === activeId;
           const hairLabel =
             HAIRSTYLES.find((h) => h.id === p.hairstyle)?.label ?? p.hairstyle;
-          const outfitLabel =
-            OUTFITS.find((o) => o.id === p.outfit)?.label ?? p.outfit;
+          const outfitObj = OUTFITS.find((o) => o.id === p.outfit);
+          const outfitLabel = outfitObj
+            ? p.bodyType === "male"
+              ? outfitObj.maleLabel
+              : outfitObj.label
+            : p.outfit;
 
           return (
             <div
@@ -102,7 +106,7 @@ export default function PersonaDrawer({
                           : "bg-zinc-100 text-zinc-600"
                       }`}
                     >
-                      {p.bodyType === "female" ? "F" : "M"}
+                      {p.bodyType === "female" ? "Femme" : "Masc"}
                     </span>
                   </div>
                   <p
