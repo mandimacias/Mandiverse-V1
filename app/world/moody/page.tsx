@@ -7,6 +7,7 @@ import { ArrowLeft } from "lucide-react"
 import { MoodyModals } from "@/components/moody/moody-modals"
 import type { HotspotType } from "@/components/moody/moody-scene"
 import { WorldTouchControls } from "@/components/world-touch-controls"
+import { DanceButton } from "@/components/dance-button"
 import { useIsTouch } from "@/lib/world-controls"
 
 const MoodyScene = dynamic(() => import("@/components/moody/moody-scene").then((m) => m.MoodyScene), {
@@ -72,6 +73,8 @@ export default function MoodyWorldPage() {
       </div>
 
       {isTouch && <WorldTouchControls accent="var(--moody)" accentText="#1a0d10" near={near} />}
+
+      <DanceButton accent="var(--moody)" accentText="#1a0d10" />
 
       <MoodyModals active={modal} onClose={() => setModal(null)} />
     </main>

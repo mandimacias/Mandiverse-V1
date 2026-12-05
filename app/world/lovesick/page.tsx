@@ -7,6 +7,7 @@ import { ArrowLeft } from "lucide-react"
 import { LovesickModals } from "@/components/lovesick/lovesick-modals"
 import type { HotspotType } from "@/components/lovesick/lovesick-scene"
 import { WorldTouchControls } from "@/components/world-touch-controls"
+import { DanceButton } from "@/components/dance-button"
 import { useIsTouch } from "@/lib/world-controls"
 
 const LovesickScene = dynamic(() => import("@/components/lovesick/lovesick-scene").then((m) => m.LovesickScene), {
@@ -82,6 +83,8 @@ export default function LovesickWorldPage() {
       </div>
 
       {isTouch && <WorldTouchControls accent="#FF2E8B" accentText="#ffffff" near={near} />}
+
+      <DanceButton accent="#FF2E8B" accentText="#ffffff" />
 
       <LovesickModals active={modal} onClose={() => setModal(null)} />
     </main>

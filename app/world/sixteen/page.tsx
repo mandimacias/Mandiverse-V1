@@ -9,6 +9,7 @@ import type { HotspotType } from "@/components/sixteen/sixteen-scene"
 import { WorldTouchControls } from "@/components/world-touch-controls"
 import { useIsTouch } from "@/lib/world-controls"
 import { WorldMusic } from "@/components/sixteen/world-music"
+import { DanceButton } from "@/components/dance-button"
 
 const SixteenScene = dynamic(() => import("@/components/sixteen/sixteen-scene").then((m) => m.SixteenScene), {
   ssr: false,
@@ -99,6 +100,8 @@ export default function SixteenWorldPage() {
           JUMP
         </button>
       )}
+
+      <DanceButton accent="#FF8FD4" accentText="#3A2734" />
 
       <SixteenModals active={modal} onClose={() => setModal(null)} />
 

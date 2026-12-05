@@ -7,6 +7,7 @@ import { ArrowLeft } from "lucide-react"
 import { MidnightModals } from "@/components/midnight/midnight-modals"
 import type { HotspotType } from "@/components/midnight/midnight-scene"
 import { WorldTouchControls } from "@/components/world-touch-controls"
+import { DanceButton } from "@/components/dance-button"
 import { useIsTouch } from "@/lib/world-controls"
 
 const MidnightScene = dynamic(() => import("@/components/midnight/midnight-scene").then((m) => m.MidnightScene), {
@@ -82,6 +83,8 @@ export default function MidnightWorldPage() {
       </div>
 
       {isTouch && <WorldTouchControls accent="#6C5CE7" accentText="#ffffff" near={near} />}
+
+      <DanceButton accent="#6C5CE7" accentText="#ffffff" />
 
       <MidnightModals active={modal} onClose={() => setModal(null)} />
     </main>
