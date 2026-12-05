@@ -111,14 +111,25 @@ export default function HomePage() {
     setDraft((prev) => ({ ...prev, ...patch }));
   }, []);
 
+  const confirmDiscardChanges = useCallback(
+    () =>
+      !isDirty ||
+      window.confirm(
+        `You have unsaved changes to ${draft.name || "this persona"}. Discard them?`
+      ),
+    [isDirty, draft.name]
+  );
+
   const handleSelectPersona = useCallback(
     (persona: Persona) => {
+      setWorldSwitcherOpen(false);
+      if (persona.id === activeId) return;
+      if (!confirmDiscardChanges()) return;
       setActiveId(persona.id);
       setDraft(persona);
-      setWorldSwitcherOpen(false);
       showToast(`Switched to ${persona.name}`);
     },
-    [showToast]
+    [activeId, confirmDiscardChanges, showToast]
   );
 
   const handleSaveCurrent = useCallback(() => {
@@ -162,12 +173,13 @@ export default function HomePage() {
   }, [draft, personas, showToast]);
 
   const handleCreateNewBlank = useCallback(() => {
+    if (!confirmDiscardChanges()) return;
     const fresh = createBlankPersona(personas.length);
     setPersonas((prev) => [fresh, ...prev]);
     setActiveId(fresh.id);
     setDraft(fresh);
     showToast(`Started new persona "${fresh.name}"`);
-  }, [personas.length, showToast]);
+  }, [confirmDiscardChanges, personas.length, showToast]);
 
   const handleDeletePersona = useCallback(
     (id: string) => {
@@ -230,9 +242,9 @@ export default function HomePage() {
   }, [isDirty, handleSaveCurrent, personas, draft, router]);
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-[#EFEBF6]">
+    <main className="relative h-dvh w-full overflow-hidden bg-[#EFEBF6]">
       {/* Top Floating Brand & Mode Bar */}
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-3 p-3 sm:p-4">
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-3 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-4 sm:pt-[max(1rem,env(safe-area-inset-top))]">
         {/* Brand */}
         <div className="pointer-events-auto flex items-center gap-2">
           <Link
@@ -327,7 +339,7 @@ export default function HomePage() {
           </div>
 
           {/* Floating Studio Camera Controls (Bottom Center) */}
-          <div className="pointer-events-none fixed inset-x-0 bottom-5 z-20 hidden justify-center lg:flex">
+          <div className="pointer-events-none fixed inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+2.75rem)] z-20 flex justify-center lg:top-auto lg:bottom-5">
             <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/70 bg-white/75 p-1.5 shadow-lg backdrop-blur-xl">
               <button
                 type="button"
@@ -383,7 +395,7 @@ export default function HomePage() {
           </aside>
 
           {/* Right Customization Panel */}
-          <aside className="fixed right-3 bottom-3 left-3 z-20 h-[48vh] lg:top-20 lg:right-4 lg:bottom-4 lg:left-auto lg:h-auto lg:w-[360px]">
+          <aside className="fixed right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 z-20 mx-auto h-[min(56dvh,560px)] max-w-xl lg:top-20 lg:right-4 lg:bottom-4 lg:left-auto lg:mx-0 lg:h-auto lg:w-[360px] lg:max-w-none">
             <CustomizationPanel
               draft={draft}
               isDirty={isDirty}

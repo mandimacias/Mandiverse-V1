@@ -127,14 +127,14 @@ export default function CustomizationPanel({
   };
 
   return (
-    <div className="flex h-full flex-col rounded-3xl border border-white/60 bg-white/75 p-4 shadow-[0_20px_60px_rgba(32,26,56,0.12)] backdrop-blur-xl">
+    <div className="flex h-full flex-col rounded-3xl border border-white/60 bg-white/75 p-3 shadow-[0_20px_60px_rgba(32,26,56,0.12)] backdrop-blur-xl lg:p-4">
       {/* Header */}
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <div>
-          <p className="text-[11px] font-semibold tracking-[0.2em] text-zinc-400 uppercase">
+      <div className="mb-2 flex items-center justify-between gap-2 lg:mb-3">
+        <div className="min-w-0">
+          <p className="hidden text-[11px] font-semibold tracking-[0.2em] text-zinc-400 uppercase lg:block">
             Persona Studio
           </p>
-          <h2 className="text-lg font-bold tracking-tight text-zinc-900">
+          <h2 className="truncate text-base font-bold tracking-tight text-zinc-900 lg:text-lg">
             {draft.name || "Untitled Persona"}
           </h2>
         </div>
@@ -150,7 +150,7 @@ export default function CustomizationPanel({
       </div>
 
       {/* Category Tabs */}
-      <div className="mb-4 grid grid-cols-5 gap-1 rounded-2xl bg-zinc-900/5 p-1">
+      <div className="mb-3 grid grid-cols-5 gap-1 rounded-2xl bg-zinc-900/5 p-1 lg:mb-4">
         {tabs.map((tab) => {
           const active = activeTab === tab.id;
           return (
@@ -172,7 +172,7 @@ export default function CustomizationPanel({
       </div>
 
       {/* Scrollable Tab Content */}
-      <div className="flex-1 space-y-4 overflow-y-auto pr-1">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-1">
         {activeTab === "identity" && (
           <>
             <div className="grid grid-cols-2 gap-2">
@@ -828,7 +828,7 @@ export default function CustomizationPanel({
       </div>
 
       {/* Footer Save + Explore Actions */}
-      <div className="mt-4 space-y-2 border-t border-zinc-200/70 pt-3">
+      <div className="mt-2 space-y-2 border-t border-zinc-200/70 pt-2 lg:mt-4 lg:pt-3">
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"

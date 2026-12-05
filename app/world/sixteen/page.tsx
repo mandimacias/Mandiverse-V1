@@ -29,7 +29,7 @@ export default function SixteenWorldPage() {
 
       {/* Overlay UI */}
       <div className="pointer-events-none fixed inset-0 z-10">
-        <div className="absolute inset-x-5 top-5 flex items-start justify-between">
+        <div className="absolute inset-x-5 top-[max(1.25rem,env(safe-area-inset-top))] flex items-start justify-between gap-3">
           <Link
             href="/"
             className="pointer-events-auto rounded-full px-[18px] py-2.5 text-[13px] font-semibold backdrop-blur-sm transition-colors"
@@ -67,7 +67,7 @@ export default function SixteenWorldPage() {
 
         {/* Controls hint */}
         <div
-          className="absolute bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-[18px] py-2.5 text-xs tracking-[0.02em] backdrop-blur-sm"
+          className="absolute top-[calc(env(safe-area-inset-top)+5rem)] left-1/2 w-max max-w-[calc(100%-7.5rem)] -translate-x-1/2 rounded-2xl text-center md:top-auto md:bottom-6 md:max-w-[calc(100%-2.5rem)] md:rounded-full px-[18px] py-2.5 text-xs tracking-[0.02em] backdrop-blur-sm"
           style={{ background: "rgba(255,255,255,0.6)", color: "#3A2734" }}
         >
           {isTouch ? (

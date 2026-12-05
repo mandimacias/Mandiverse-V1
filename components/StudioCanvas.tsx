@@ -164,6 +164,9 @@ export default function StudioCanvas({
       renderer.setSize(w, h);
     };
     window.addEventListener("resize", handleResize);
+    // Foldables and mobile browser chrome can resize the container without a window resize event.
+    const resizeObserver = new ResizeObserver(handleResize);
+    resizeObserver.observe(container);
 
     // Animation loop
     const clock = new THREE.Clock();
@@ -206,6 +209,7 @@ export default function StudioCanvas({
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", handleResize);
+      resizeObserver.disconnect();
       container.removeEventListener("pointerdown", onPointerDown);
       container.removeEventListener("pointermove", onPointerMove);
       container.removeEventListener("pointerup", onPointerUp);

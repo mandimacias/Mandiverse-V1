@@ -243,6 +243,9 @@ export default function WorldCanvas({
       renderer.setSize(container.clientWidth, container.clientHeight);
     };
     window.addEventListener("resize", onResize);
+    // Foldables and mobile browser chrome can resize the container without a window resize event.
+    const resizeObserver = new ResizeObserver(onResize);
+    resizeObserver.observe(container);
 
     // Main Game / Walk Loop
     const clock = new THREE.Clock();
@@ -399,6 +402,7 @@ export default function WorldCanvas({
       window.removeEventListener("pointerup", onPointerUp);
       container.removeEventListener("wheel", onWheel);
       window.removeEventListener("resize", onResize);
+      resizeObserver.disconnect();
 
       if (playerRigRef.current) {
         scene.remove(playerRigRef.current.root);
